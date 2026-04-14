@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Preview - Upload em Massa</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .preview-table th {
+            position: sticky;
+            top: 0;
+            background: white;
+        }
+        .linha-valida {
+            background-color: #f8fff8 !important;
+            border-left: 4px solid #198754;
+        }
+        .linha-invalida {
+            background-color: #fff8f8 !important;
+            border-left: 4px solid #dc3545;
+        }
+        .erro-item {
+            font-size: 0.8rem;
+            color: #dc3545;
+        }
+        .status-badge {
+            font-size: 0.7rem;
+        }
+        .preview-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    {% extends "base.html" %}
+
+    {% block content %}
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <!-- Cabeçalho -->
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h2 class="mb-1">
+                            <i class="bi bi-eye me-2"></i>
+                            Preview - Upload em Massa
+                        </h2>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb mb-0">
+                                <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+                                <li class="breadcrumb-item"><a href="{{ url_for('wifi.upload') }}">Upload</a></li>
+                                <li class="breadcrumb-item active">Preview</li>
+                            </ol>
+                        </nav>
+                    </div>
+                    <a href="{{ url_for('admin.schools') }}" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left me-1"></i>Voltar para Escolas
+                    </a>
+                </div>
+
+                <!-- Resumo -->
+                <div class="card preview-header text-white mb-4">
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-md-3">
+                                <h4 class="mb-0">{{ total_linhas }}</h4>
+                                <small>Total de Linhas</small>
+                            </div>
+                            <div class="col-md-3">
+                                <h4 class="mb-0 text-success">{{ linhas_validas }}</h4>
+                                <small>✅ Válidas</small>
+                            </div>
+                            <div class="col-md-3">
+                                <h4 class="mb-0 text-warning">{{ linhas_com_erro }}</h4>
+                                <small>⚠️ Com Erros</small>
+                            </div>
+                            <div class="col-md-3">
+                                <h4 class="mb-0">{{ arquivo_nome }}</h4>
+                                <small>Arquivo</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ações -->
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="mb-1">Ações Disponíveis</h5>
+                                <p class="text-muted mb-0">Revise os dados antes de importar</p>
+                            </div>
+                            <div class="btn-group">
+                                {% if linhas_validas > 0 %}
+                                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#confirmModal">
+                                    <i class="bi bi-check-lg me-1"></i>Importar {{ linhas_validas }} Válidos
+                                </button>
+                                {% else %}
+                                <button class="btn btn-success" disabled>
+                                    <i class="bi bi-check-lg me-1"></i>Nenhum Dado Válido
+                                </button>
+                                {% endif %}
+                                <a href="{{ url_for('wifi.upload') }}" class="btn btn-outline-secondary">
+                                    <i class="bi bi-x-lg me-1"></i>Cancelar
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabela de Preview -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="bi bi-table me-2"></i>
+                            Preview dos Dados
+                        </h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" style="max-height: 600px;">
+                            <table class="table table-sm table-hover preview-table">
+                                <thead class="table-light sticky-top">
+                                    <tr>
+                                        <th width="60">Linha</th>
+                                        <th width="80">Status</th>
+                                        <th>Nome Completo</th>
+                                        <th>Username</th>
+                                        <th>Email</th>
+                                        <th>Escola</th>
+                                        <th>Grupo</th>
+                                        <th>Telefone</th>
+                                        <th width="200">Erros/Alertas</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in preview_data %}
+                                    <tr class="{% if item.valida %}linha-valida{% else %}linha-invalida{% endif %}">
+                                        <td class="fw-bold">#{{ item.linha }}</td>
+                                        <td>
+                                            {% if item.valida %}
+                                                <span class="badge bg-success status-badge">✅ VÁLIDO</span>
+                                            {% else %}
+                                                <span class="badge bg-danger status-badge">❌ ERRO</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <strong>{{ item.dados.nome_completo }}</strong>
+                                            {% if item.dados.matricula %}
+                                                <br><small class="text-muted">Mat: {{ item.dados.matricula }}</small>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <code>{{ item.dados.username }}</code>
+                                        </td>
+                                        <td>{{ item.dados.email }}</td>
+                                        <td>
+                                            <span class="badge bg-secondary">{{ item.dados.escola }}</span>
+                                        </td>
+                                        <td>
+                                            <span class="badge 
+                                                {% if item.dados.grupo == 'Professores' %}bg-primary
+                                                {% elif item.dados.grupo == 'Alunos' %}bg-success
+                                                {% elif item.dados.grupo == 'Funcionários' %}bg-warning
+                                                {% else %}bg-info{% endif %}">
+                                                {{ item.dados.grupo }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if item.dados.telefone %}
+                                                <small>{{ item.dados.telefone }}</small>
+                                            {% else %}
+                                                <span class="text-muted">-</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if item.erros %}
+                                                <div class="erro-list">
+                                                    {% for erro in item.erros %}
+                                                        <div class="erro-item">
+                                                            <i class="bi bi-exclamation-triangle me-1"></i>{{ erro }}
+                                                        </div>
+                                                    {% endfor %}
+                                                </div>
+                                            {% else %}
+                                                <span class="text-success">
+                                                    <i class="bi bi-check-circle me-1"></i>Pronto para importar
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Legenda -->
+                <div class="card mt-4">
+                    <div class="card-body">
+                        <h6 class="mb-3">
+                            <i class="bi bi-info-circle me-2"></i>Legenda
+                        </h6>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="linha-valida-indicator" style="width: 20px; height: 4px; background: #198754; margin-right: 10px;"></div>
+                                    <small>✅ Linhas válidas - serão importadas</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="linha-invalida-indicator" style="width: 20px; height: 4px; background: #dc3545; margin-right: 10px;"></div>
+                                    <small>❌ Linhas com erro - serão ignoradas</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <i class="bi bi-exclamation-triangle text-warning me-2"></i>
+                                    <small>Verifique os erros antes de importar</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação -->
+    <div class="modal fade" id="confirmModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">
+                        <i class="bi bi-check-circle me-2"></i>Confirmar Importação
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <h6 class="alert-heading">Resumo da Importação</h6>
+                        <ul class="mb-0">
+                            <li><strong>{{ linhas_validas }} usuários</strong> serão criados</li>
+                            <li><strong>{{ linhas_com_erro }} linhas com erro</strong> serão ignoradas</li>
+                            <li>Senha padrão: <code>trocar123</code></li>
+                            <li>Usuários poderão trocar a senha no primeiro acesso</li>
+                        </ul>
+                    </div>
+                    <p class="mb-0">
+                        <strong>Deseja prosseguir com a importação?</strong><br>
+                        Esta ação não pode ser desfeita.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-1"></i>Cancelar
+                    </button>
+                    <form method="POST" id="confirmForm">
+                        <input type="hidden" name="acao" value="confirmar_importacao">
+                        <input type="hidden" name="dados_validos" id="dadosValidos">
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-check-lg me-1"></i>Sim, Importar {{ linhas_validas }} Usuários
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+
+    {% block extra_js %}
+    <script>
+        // Preparar dados válidos para envio
+        document.addEventListener('DOMContentLoaded', function() {
+            const modal = document.getElementById('confirmModal');
+            modal.addEventListener('show.bs.modal', function() {
+                // Coletar dados válidos do preview
+                const dadosValidos = [];
+                {% for item in preview_data %}
+                    {% if item.valida %}
+                    dadosValidos.push({
+                        linha: {{ item.linha }},
+                        dados: {{ item.dados | tojson }}
+                    });
+                    {% endif %}
+                {% endfor %}
+                
+                document.getElementById('dadosValidos').value = JSON.stringify(dadosValidos);
+            });
+
+            // Adicionar busca na tabela
+            const searchInput = document.createElement('input');
+            searchInput.type = 'text';
+            searchInput.className = 'form-control mb-3';
+            searchInput.placeholder = 'Buscar por nome, email, escola...';
+            
+            const tableCard = document.querySelector('.card .card-body');
+            tableCard.insertBefore(searchInput, tableCard.firstChild);
+
+            searchInput.addEventListener('input', function(e) {
+                const searchTerm = e.target.value.toLowerCase();
+                const rows = document.querySelectorAll('.preview-table tbody tr');
+                
+                rows.forEach(row => {
+                    const text = row.textContent.toLowerCase();
+                    row.style.display = text.includes(searchTerm) ? '' : 'none';
+                });
+            });
+        });
+    </script>
+    {% endblock %}
+</body>
+</html>

@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Primeiro Acesso - Wireless Manager</title>
+    
+    <!-- Bootstrap 5.3 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --primary-dark: #1d4ed8;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .access-card {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
+            width: 100%;
+            max-width: 450px;
+        }
+
+        .access-header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .access-header h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .access-header p {
+            opacity: 0.9;
+            margin: 0.5rem 0 0 0;
+            font-size: 0.9rem;
+        }
+
+        .access-body {
+            padding: 2rem;
+        }
+
+        .user-info {
+            background: #f8f9fa;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .form-control {
+            border: 2px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+        }
+
+        .form-control:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            padding: 0.75rem 2rem;
+            font-size: 1rem;
+            font-weight: 600;
+            width: 100%;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+        .alert {
+            border: none;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .alert-danger {
+            background: #fef2f2;
+            color: #991b1b;
+            border-left: 4px solid #ef4444;
+        }
+
+        .alert-success {
+            background: #f0fdf4;
+            color: #166534;
+            border-left: 4px solid #10b981;
+        }
+
+        .alert-info {
+            background: #f0f9ff;
+            color: #1e40af;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .password-strength {
+            margin-top: 0.5rem;
+            font-size: 0.875rem;
+        }
+
+        .strength-weak { color: #ef4444; }
+        .strength-medium { color: #f59e0b; }
+        .strength-strong { color: #10b981; }
+    </style>
+</head>
+<body>
+    <div class="access-card">
+        <div class="access-header">
+            <h1><i class="bi bi-wifi"></i> Wireless Manager</h1>
+            <p>Primeiro Acesso - Defina sua Senha</p>
+        </div>
+
+        <div class="access-body">
+            {% if not token_valido %}
+                <!-- Token Inválido -->
+                <div class="alert alert-danger text-center">
+                    <div class="mb-3">
+                        <i class="bi bi-x-circle display-4 text-danger"></i>
+                    </div>
+                    <h4>Token Inválido</h4>
+                    <p class="mb-3">O link que você acessou é inválido, já foi usado ou expirou.</p>
+                    <p class="text-muted">
+                        Entre em contato com a administração da escola para obter um novo link de acesso.
+                    </p>
+                </div>
+            {% else %}
+                <!-- Formulário de Troca de Senha -->
+                <div class="user-info">
+                    <div class="d-flex align-items-center">
+                        <div class="user-avatar me-3">
+                            {{ username[0]|upper if username else 'U' }}
+                        </div>
+                        <div>
+                            <strong class="d-block">{{ username }}</strong>
+                            <small class="text-muted">Defina sua senha para acessar a rede WiFi</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mensagens Flash -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }}">
+                                <div class="d-flex align-items-center">
+                                    <i class="bi bi-{{ 'exclamation-triangle' if category == 'error' else 'check-circle' }} me-2"></i>
+                                    {{ message }}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <form method="POST" id="passwordForm">
+                    <input type="hidden" name="token" value="{{ token }}">
+                    
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="bi bi-lock me-1"></i>Nova Senha
+                        </label>
+                        <input type="password" 
+                               class="form-control" 
+                               name="nova_senha" 
+                               id="novaSenha"
+                               required 
+                               minlength="6" 
+                               placeholder="Mínimo 6 caracteres"
+                               oninput="checkPasswordStrength(this.value)">
+                        <div class="password-strength" id="passwordStrength">
+                            <small class="text-muted">A senha deve ter pelo menos 6 caracteres</small>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="bi bi-check-circle me-1"></i>Confirmar Senha
+                        </label>
+                        <input type="password" 
+                               class="form-control" 
+                               name="confirmar_senha" 
+                               id="confirmarSenha"
+                               required
+                               placeholder="Digite a senha novamente"
+                               oninput="checkPasswordMatch()">
+                        <div class="password-strength" id="passwordMatch">
+                            <small class="text-muted">As senhas devem coincidir</small>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary mb-3" id="submitBtn">
+                        <i class="bi bi-shield-check me-2"></i>
+                        Definir Senha e Ativar Acesso
+                    </button>
+                </form>
+                
+                <div class="text-center">
+                    <small class="text-muted">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Esta senha será usada para conectar na rede WiFi da escola
+                    </small>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        function checkPasswordStrength(password) {
+            const strengthElement = document.getElementById('passwordStrength');
+            let strength = '';
+            let color = 'text-muted';
+            
+            if (password.length === 0) {
+                strength = 'A senha deve ter pelo menos 6 caracteres';
+            } else if (password.length < 6) {
+                strength = '❌ Muito curta (mínimo 6 caracteres)';
+                color = 'strength-weak';
+            } else if (password.length < 8) {
+                strength = '⚠️ Senha média';
+                color = 'strength-medium';
+            } else {
+                strength = '✅ Senha forte';
+                color = 'strength-strong';
+            }
+            
+            strengthElement.innerHTML = `<small class="${color}">${strength}</small>`;
+            checkFormValidity();
+        }
+
+        function checkPasswordMatch() {
+            const password = document.getElementById('novaSenha').value;
+            const confirmPassword = document.getElementById('confirmarSenha').value;
+            const matchElement = document.getElementById('passwordMatch');
+            
+            if (confirmPassword.length === 0) {
+                matchElement.innerHTML = '<small class="text-muted">As senhas devem coincidir</small>';
+            } else if (password !== confirmPassword) {
+                matchElement.innerHTML = '<small class="strength-weak">❌ As senhas não coincidem</small>';
+            } else {
+                matchElement.innerHTML = '<small class="strength-strong">✅ Senhas coincidem</small>';
+            }
+            
+            checkFormValidity();
+        }
+
+        function checkFormValidity() {
+            const password = document.getElementById('novaSenha').value;
+            const confirmPassword = document.getElementById('confirmarSenha').value;
+            const submitBtn = document.getElementById('submitBtn');
+            
+            const isValid = password.length >= 6 && password === confirmPassword;
+            submitBtn.disabled = !isValid;
+            
+            if (!isValid) {
+                submitBtn.innerHTML = '<i class="bi bi-shield-lock me-2"></i>Preencha os campos corretamente';
+                submitBtn.classList.remove('btn-primary');
+                submitBtn.classList.add('btn-secondary');
+            } else {
+                submitBtn.innerHTML = '<i class="bi bi-shield-check me-2"></i>Definir Senha e Ativar Acesso';
+                submitBtn.classList.remove('btn-secondary');
+                submitBtn.classList.add('btn-primary');
+            }
+        }
+
+        // Validar formulário ao carregar
+        document.addEventListener('DOMContentLoaded', function() {
+            checkFormValidity();
+            
+            // Adicionar loading no submit
+            document.getElementById('passwordForm').addEventListener('submit', function(e) {
+                const btn = this.querySelector('button[type="submit"]');
+                btn.innerHTML = '<i class="bi bi-arrow-repeat spin me-2"></i>Processando...';
+                btn.disabled = true;
+            });
+        });
+
+        // CSS para animação de spin
+        const style = document.createElement('style');
+        style.textContent = `
+            .spin {
+                animation: spin 1s linear infinite;
+            }
+            @keyframes spin {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+            
+            .user-avatar {
+                width: 40px;
+                height: 40px;
+                border-radius: 50%;
+                background: var(--primary-color);
+                color: white;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: bold;
+                font-size: 1.1rem;
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

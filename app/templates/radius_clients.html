@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Clients RADIUS - Wireless Manager{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Clients RADIUS</h1>
+        <a href="{{ url_for('radius.add_radius_client') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Adicionar Client
+        </a>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">Clients Configurados</h6>
+        </div>
+        <div class="card-body">
+            {% if clients %}
+            <div class="table-responsive">
+                <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>IP/CIDR</th>
+                            <th>Secret</th>
+                            <th>Descrição</th>
+                            <th>Criado em</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for client in clients %}
+                        <tr>
+                            <td>{{ client.shortname }}</td>
+                            <td><code>{{ client.nasname }}</code></td>
+                            <td>
+                                <span class="text-secret" data-secret="{{ client.secret }}">
+                                    ••••••••
+                                </span>
+                                <button class="btn btn-sm btn-outline-secondary toggle-secret" 
+                                        data-secret="{{ client.secret }}">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </td>
+                            <td>{{ client.description or '-' }}</td>
+                            <td>{{ client.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>
+                                <a href="{{ url_for('radius.edit_radius_client', client_id=client.id) }}" 
+                                   class="btn btn-sm btn-primary">
+                                    <i class="bi bi-pencil"></i> <!-- Bootstrap Icon -->
+                                </a>
+                                <button class="btn btn-sm btn-danger delete-client" 
+                                        data-client-id="{{ client.id }}" 
+                                        data-client-name="{{ client.shortname }}">
+                                    <i class="bi bi-trash"></i> <!-- Bootstrap Icon -->
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-4">
+                <i class="fas fa-network-wired fa-3x text-gray-300 mb-3"></i>
+                <h5>Nenhum client RADIUS configurado</h5>
+                <p class="text-muted">Adicione o primeiro client para começar.</p>
+                <a href="{{ url_for('radius.add_radius_client') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Adicionar Primeiro Client
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<script>
+$(document).ready(function() {
+    console.log("jQuery funcionando!"); // Teste
+    // resto do seu código...
+});
+</script>
+<script>
+$(document).ready(function() {
+    // Toggle secret visibility
+    $('.toggle-secret').click(function() {
+        const button = $(this);
+        const secret = button.data('secret');
+        const secretSpan = button.siblings('.text-secret');
+        
+        // Se está mostrando pontos (••••••••), mostra o secret
+        if (secretSpan.text() === '••••••••') {
+            secretSpan.text(secret);
+            button.html('<i class="bi bi-eye-slash"></i>'); // Bootstrap Icon
+            button.addClass('showing');
+        } else {
+            // Se está mostrando o secret, volta para pontos
+            secretSpan.text('••••••••');
+            button.html('<i class="bi bi-eye"></i>'); // Bootstrap Icon
+            button.removeClass('showing');
+        }
+    });
+
+    // Delete client - CORRIGIDO (usando location.reload em vez de alert)
+    $('.delete-client').click(function() {
+        const clientId = $(this).data('client-id');
+        const clientName = $(this).data('client-name');
+        
+        if (confirm(`Tem certeza que deseja excluir o client "${clientName}"?`)) {
+            $.ajax({
+                url: "{{ url_for('radius.delete_radius_client', client_id=0) }}".replace('0', clientId),
+                type: 'POST',
+                success: function(response) {
+                    if (response.success) {
+                        // Recarrega a página para ver a mensagem de flash
+                        location.reload();
+                    } else {
+                        alert('Erro: ' + response.message);
+                    }
+                },
+                error: function() {
+                    alert('Erro ao excluir client');
+                }
+            });
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Usuários da Escola - Wireless Manager</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .table-actions { white-space: nowrap; }
+        .user-status { font-size: 0.75rem; }
+        .grupo-badge { font-size: 0.7rem; }
+        .stats-card { transition: transform 0.2s ease; }
+        .stats-card:hover { transform: translateY(-2px); }
+    </style>
+</head>
+<body>
+    {% extends "base.html" %}
+
+    {% block content %}
+    <div class="container-fluid">
+        <!-- Cabeçalho -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="mb-1">
+                            <i class="bi bi-people me-2"></i>
+                            Usuários WiFi - {{ school.name }}
+                        </h2>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb mb-0">
+                                <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+                                <li class="breadcrumb-item"><a href="{{ url_for('admin.schools') }}">Escolas</a></li>
+                                <li class="breadcrumb-item"><a href="{{ url_for('admin.school_dashboard', school_id=school.id) }}">{{ school.code }}</a></li>
+                                <li class="breadcrumb-item active">Usuários</li>
+                            </ol>
+                        </nav>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('admin.school_dashboard', school_id=school.id) }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-1"></i>Voltar
+                        </a>
+                        <a href="{{ url_for('admin.create_school_user', school_id=school.id) }}" class="btn btn-primary">
+                            <i class="bi bi-person-plus me-1"></i>Novo Usuário
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cartões de Estatísticas -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card stats-card bg-primary text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="mb-0">{{ total_usuarios }}</h4>
+                                <small>Total de Usuários</small>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-people fs-3"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            {% for grupo in grupos_com_contagem %}
+            <div class="col-md-2">
+                <div class="card stats-card bg-light">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="mb-0 text-dark">{{ grupo.quantidade }}</h4>
+                                <small class="text-muted">{{ grupo.nome }}</small>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-{% if grupo.nome == 'Professores' %}person-check{% elif grupo.nome == 'Alunos' %}person{% elif grupo.nome == 'Funcionários' %}person-gear{% else %}people{% endif %} fs-3 text-secondary"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Filtros e Busca -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>🔍 Buscar Usuários</h6>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="searchInput" placeholder="Buscar por nome, email, username...">
+                            <button class="btn btn-outline-primary" type="button" onclick="filtrarUsuarios()">Buscar</button>
+                            <button class="btn btn-outline-secondary" type="button" onclick="limparBusca()">Limpar</button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>📊 Filtros por Grupo</h6>
+                        <div class="btn-group flex-wrap">
+                            <button class="btn btn-outline-info btn-sm" onclick="mostrarTodos()">
+                                📋 Todos ({{ total_usuarios }})
+                            </button>
+                            {% for grupo in grupos_com_contagem %}
+                            {% if grupo.quantidade > 0 %}
+                            <button class="btn btn-outline-primary btn-sm" onclick="filtrarPorGrupo('{{ grupo.nome }}')">
+                                {{ grupo.nome }} ({{ grupo.quantidade }})
+                            </button>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabela de Usuários -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-list-ul me-2"></i>
+                    Lista de Usuários
+                </h5>
+                <div class="d-flex align-items-center">
+                    <span class="badge bg-primary me-2">{{ total_usuarios }} usuários</span>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="location.reload()">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if usuarios %}
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Usuário</th>
+                                    <th>Grupo</th>
+                                    <th>Contato</th>
+                                    <th>Status</th>
+                                    <th>Último Acesso</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="usersTableBody">
+                                {% for user in usuarios %}
+                                <tr class="user-row" 
+                                    data-name="{{ user.nome_completo.lower() }}"
+                                    data-email="{{ user.email.lower() if user.email }}"
+                                    data-username="{{ user.username.lower() }}"
+                                    data-grupo="{{ user.grupo }}"
+                                    data-status="{{ 'ativo' if user.ativo else 'inativo' }}">
+                                    <td>
+                                        <div>
+                                            <strong>{{ user.nome_completo }}</strong>
+                                            <br>
+                                            <small class="text-muted user-status">
+                                                <i class="bi bi-person me-1"></i>{{ user.username }}
+                                                {% if user.email %}
+                                                <br><i class="bi bi-envelope me-1"></i>{{ user.email }}
+                                                {% endif %}
+                                            </small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge 
+                                            {% if user.grupo == 'Professores' %}bg-primary
+                                            {% elif user.grupo == 'Alunos' %}bg-success
+                                            {% elif user.grupo == 'Funcionários' %}bg-warning
+                                            {% else %}bg-info{% endif %} grupo-badge">
+                                            {{ user.grupo }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {% if user.telefone %}
+                                                <i class="bi bi-telephone me-1"></i>{{ user.telefone }}<br>
+                                            {% endif %}
+                                            {% if user.matricula %}
+                                                <i class="bi bi-card-text me-1"></i>{{ user.matricula }}
+                                            {% endif %}
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <span class="badge {% if user.ativo %}bg-success{% else %}bg-secondary{% endif %}">
+                                            {% if user.ativo %}✅ Ativo{% else %}⏸️ Inativo{% endif %}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {% if user.ultimo_acesso %}
+                                                {{ user.ultimo_acesso.strftime('%d/%m/%Y %H:%M') }}
+                                            {% else %}
+                                                <span class="text-warning">Nunca acessou</span>
+                                            {% endif %}
+                                        </small>
+                                    </td>
+                                    <td class="table-actions">
+                                        <div class="btn-group btn-group-sm">
+                                            <a href="{{ url_for('admin.edit_school_user', school_id=school.id, user_id=user.id) }}" 
+                                               class="btn btn-outline-primary" title="Editar usuário">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <button class="btn btn-outline-info" 
+                                                    onclick="abrirModalNotificacoes({{ user.id }}, '{{ user.username }}', '{{ user.nome_completo }}', '{{ user.email }}', '{{ user.telefone }}')"
+                                                    title="Enviar notificações">
+                                                    <i class="bi bi-bell"></i>
+                                            </button>
+                                            <button class="btn btn-outline-warning" 
+                                                    onclick="alterarSenha({{ user.id }}, '{{ user.nome_completo }}')"
+                                                    title="Alterar senha">
+                                                <i class="bi bi-key"></i>
+                                            </button>
+                                            <button class="btn btn-outline-danger" 
+                                                    onclick="excluirUsuario({{ user.id }}, '{{ user.nome_completo }}')"
+                                                    title="Excluir usuário">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-people fs-1 text-muted mb-3"></i>
+                        <h4 class="text-muted">Nenhum usuário WiFi nesta escola</h4>
+                        <p class="text-muted">Comece criando o primeiro usuário para esta escola.</p>
+                        <a href="{{ url_for('admin.create_school_user', school_id=school.id) }}" class="btn btn-primary">
+                            <i class="bi bi-person-plus me-1"></i>Criar Primeiro Usuário
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <!-- ========== MODAL PARA ALTERAR SENHA (ESCOLAS) ========== -->
+    <div class="modal fade" id="changePasswordModalSchool" tabindex="-1" aria-labelledby="changePasswordModalLabelSchool" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="changePasswordModalLabelSchool">
+                        <i class="bi bi-key me-2"></i>Alterar Senha WiFi
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="userNameDisplaySchool" class="form-label">Usuário:</label>
+                        <input type="text" class="form-control" id="userNameDisplaySchool" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="newPasswordSchool" class="form-label">Nova Senha:</label>
+                        <input type="password" class="form-control" id="newPasswordSchool" placeholder="Digite a nova senha" minlength="6" required>
+                        <div class="form-text">A senha deve ter pelo menos 6 caracteres</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirmPasswordSchool" class="form-label">Confirmar Senha:</label>
+                        <input type="password" class="form-control" id="confirmPasswordSchool" placeholder="Confirme a nova senha" minlength="6" required>
+                        <div class="form-text" id="confirmFeedbackSchool"></div>
+                    </div>
+                    <div id="passwordErrorSchool" class="alert alert-danger d-none"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="confirmChangePasswordSchool">
+                        <i class="bi bi-check-lg me-1"></i>Alterar Senha
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+
+    {% block scripts %}
+    {{ super() }}
+    <!-- APENAS A PARTE DO SCRIPT CORRIGIDA - substituir a parte do script existente -->
+    <script>
+        // ===================================================================
+        // VARIÁVEIS GLOBAIS
+        // ===================================================================
+        let currentUserId = null;
+        let currentUserName = '';
+        window.currentNotificationUser = null;
+
+        // ===================================================================
+        // FUNÇÕES GLOBAIS - DEVEM ESTAR DISPONÍVEIS FORA DO DOMContentLoaded
+        // ===================================================================
+        
+        // ✅ FUNÇÃO GLOBAL: Abrir modal de notificações
+        function abrirModalNotificacoes(userId, username, nomeCompleto, email, telefone) {
+            console.log('🔔 Abrindo modal de notificações para:', nomeCompleto);
+            
+            // Armazenar dados do usuário globalmente
+            window.currentNotificationUser = {
+                id: userId,
+                username: username,
+                nome_completo: nomeCompleto,
+                email: email,
+                telefone: telefone
+            };
+            
+            // Verificar se o modal já existe, se não, criar
+            let modal = document.getElementById('notificationModal');
+            if (!modal) {
+                criarModalNotificacoes();
+            }
+            
+            // Atualizar dados no modal
+            document.getElementById('notificationUserName').textContent = nomeCompleto;
+            document.getElementById('notificationUserInfo').innerHTML = `
+                <strong>👤 Usuário:</strong> ${username}<br>
+                ${email ? `<strong>📧 Email:</strong> ${email}<br>` : ''}
+                ${telefone ? `<strong>📱 WhatsApp:</strong> ${telefone}` : '<span class="text-warning">⚠️ Sem telefone cadastrado</span>'}
+            `;
+            
+            // Mostrar modal
+            modal = new bootstrap.Modal(document.getElementById('notificationModal'));
+            modal.show();
+            
+            // Carregar histórico do usuário
+            carregarHistoricoNotificacoes(userId);
+        }
+
+        // ✅ FUNÇÃO GLOBAL: Criar modal de notificações
+        function criarModalNotificacoes() {
+            const modalHTML = `
+            <div class="modal fade" id="notificationModal" tabindex="-1" aria-labelledby="notificationModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header bg-info text-white">
+                            <h5 class="modal-title" id="notificationModalLabel">
+                                <i class="bi bi-bell me-2"></i>Enviar Notificações
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <!-- Informações do Usuário -->
+                            <div class="alert alert-info mb-3">
+                                <h6 id="notificationUserName" class="mb-2"></h6>
+                                <div id="notificationUserInfo" class="small"></div>
+                            </div>
+                            
+                            <!-- Opções de Envio -->
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <h6>📤 Canais de Envio</h6>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="notifWhatsApp" checked>
+                                        <label class="form-check-label" for="notifWhatsApp">
+                                            📱 WhatsApp
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="notifEmail" checked>
+                                        <label class="form-check-label" for="notifEmail">
+                                            📧 Email
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>🎫 Opções</h6>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="notifGerarToken" checked>
+                                        <label class="form-check-label" for="notifGerarToken">
+                                            🔗 Gerar Token/Link
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="notifQRCode">
+                                        <label class="form-check-label" for="notifQRCode">
+                                            📱 Gerar QR Code
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Mensagem Personalizada -->
+                            <div class="mb-3">
+                                <label for="notifMensagem" class="form-label">💬 Mensagem Personalizada</label>
+                                <textarea class="form-control" id="notifMensagem" rows="3" 
+                                          placeholder="Deixe em branco para usar o template padrão..."></textarea>
+                                <div class="form-text">
+                                    Variáveis disponíveis: <code>{nome}</code>, <code>{usuario}</code>, <code>{link}</code>, <code>{escola}</code>, <code>{grupo}</code>
+                                </div>
+                            </div>
+                            
+                            <!-- Pré-visualização -->
+                            <div class="mb-3">
+                                <label class="form-label">👁️ Pré-visualização</label>
+                                <div class="card">
+                                    <div class="card-body">
+                                        <div id="notifPreview" style="min-height: 60px; font-size: 0.9em; color: #666;">
+                                            Digite uma mensagem para ver a pré-visualização...
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Resultados -->
+                            <div id="notifResults"></div>
+                            
+                            <!-- Histórico -->
+                            <div class="mt-4">
+                                <h6>📋 Histórico de Notificações</h6>
+                                <div id="notifHistory" class="small">
+                                    <div class="text-center text-muted">
+                                        <i class="bi bi-clock-history"></i><br>
+                                        Carregando histórico...
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                            <button type="button" class="btn btn-primary" onclick="enviarNotificacaoUsuario()">
+                                <i class="bi bi-send me-1"></i>Enviar Notificação
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', modalHTML);
+            
+            // Event listener para pré-visualização em tempo real
+            document.getElementById('notifMensagem').addEventListener('input', atualizarPreviewNotificacao);
+        }
+
+        // ✅ FUNÇÃO GLOBAL: Carregar histórico de notificações
+        function carregarHistoricoNotificacoes(userId) {
+            const historyDiv = document.getElementById('notifHistory');
+            
+            fetch(`/api/notificacoes/historico?wifi_user_id=${userId}&por_pagina=5`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.notificacoes.length > 0) {
+                        let html = '<div class="list-group list-group-flush">';
+                        
+                        data.notificacoes.forEach(notif => {
+                            const dataEnvio = new Date(notif.data_envio).toLocaleString();
+                            let statusBadge = '';
+                            
+                            if (notif.status === 'enviado') {
+                                statusBadge = '<span class="badge bg-success">✅</span>';
+                            } else if (notif.status === 'pendente') {
+                                statusBadge = '<span class="badge bg-warning">⏳</span>';
+                            } else {
+                                statusBadge = '<span class="badge bg-danger">❌</span>';
+                            }
+                            
+                            html += `
+                                <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+                                    <div>
+                                        <small>
+                                            ${notif.tipo === 'whatsapp' ? '📱' : '📧'} 
+                                            ${dataEnvio}
+                                        </small>
+                                        ${notif.erro ? `<br><small class="text-danger">${notif.erro}</small>` : ''}
+                                    </div>
+                                    ${statusBadge}
+                                </div>
+                            `;
+                        });
+                        
+                        html += '</div>';
+                        historyDiv.innerHTML = html;
+                    } else {
+                        historyDiv.innerHTML = `
+                            <div class="text-center text-muted">
+                                <i class="bi bi-inbox"></i><br>
+                                Nenhuma notificação enviada
+                            </div>
+                        `;
+                    }
+                })
+                .catch(error => {
+                    historyDiv.innerHTML = `<div class="text-danger">Erro ao carregar histórico</div>`;
+                });
+        }
+
+        // ✅ FUNÇÃO GLOBAL: Atualizar preview da notificação
+        function atualizarPreviewNotificacao() {
+            const mensagem = document.getElementById('notifMensagem').value;
+            const usuario = window.currentNotificationUser;
+            const previewDiv = document.getElementById('notifPreview');
+            
+            if (!usuario) return;
+            
+            if (mensagem) {
+                // Aplicar variáveis na mensagem personalizada
+                let preview = mensagem
+                    .replace(/{nome}/g, usuario.nome_completo)
+                    .replace(/{usuario}/g, usuario.username)
+                    .replace(/{link}/g, `${window.location.origin}/trocar-senha?token=[TOKEN_AQUI]`)
+                    .replace(/{escola}/g, '{{ school.name }}')
+                    .replace(/{grupo}/g, '[GRUPO]')
+                    .replace(/\n/g, '<br>');
+                
+                previewDiv.innerHTML = preview;
+            } else {
+                // ✅ CORREÇÃO: Template padronizado igual ao sistema
+                previewDiv.innerHTML = `Olá <strong>${usuario.nome_completo}</strong>! <br><br>
+
+    Sua conta WiFi foi criada! <br><br>
+
+    👤 <strong>Usuário:</strong> ${usuario.username}<br>
+    🏫 <strong>Escola:</strong> {{ school.name }}<br>  
+    👥 <strong>Grupo:</strong> [GRUPO]<br><br>
+
+    🔗 <strong>Link de acesso:</strong> ${window.location.origin}/trocar-senha?token=[TOKEN_AQUI]<br><br>
+
+    <strong>Instruções:</strong><br>
+    1. Acesse o link acima<br>
+    2. Defina sua senha pessoal<br>
+    3. Use as credenciais para conectar no WiFi<br><br>
+
+    ⚠️ <strong>Este link expira em 30 dias.</strong>`;
+            }
+        }
+
+        // ✅ FUNÇÃO AUXILIAR: Template padronizado do WhatsApp
+        function getWhatsAppTemplatePadronizado(nome, usuario, escola, grupo, link) {
+            return `Olá ${nome}! 
+
+    Sua conta WiFi foi criada! 
+
+    👤 *Usuário:* ${usuario}
+    🏫 *Escola:* ${escola}  
+    👥 *Grupo:* ${grupo}
+
+    🔗 *Link de acesso:* ${link}
+
+    *Instruções:*
+    1. Acesse o link acima
+    2. Defina sua senha pessoal
+    3. Use as credenciais para conectar no WiFi
+
+    ⚠️ *Este link expira em 30 dias.*`;
+        }
+
+        // ✅ FUNÇÃO GLOBAL: Enviar notificação CORRIGIDA - COM TOKEN E LINK ENCURTADO
+        function enviarNotificacaoUsuario() {
+            const usuario = window.currentNotificationUser;
+            const whatsapp = document.getElementById('notifWhatsApp').checked;
+            const email = document.getElementById('notifEmail').checked;
+            const gerarToken = document.getElementById('notifGerarToken').checked;
+            const mensagem = document.getElementById('notifMensagem').value;
+            const resultsDiv = document.getElementById('notifResults');
+            
+            if (!whatsapp && !email) {
+                resultsDiv.innerHTML = '<div class="alert alert-warning">Selecione pelo menos um canal</div>';
+                return;
+            }
+            
+            if (whatsapp && !usuario.telefone) {
+                resultsDiv.innerHTML = '<div class="alert alert-warning">Usuário não tem telefone cadastrado para WhatsApp</div>';
+                return;
+            }
+            
+            if (email && !usuario.email) {
+                resultsDiv.innerHTML = '<div class="alert alert-warning">Usuário não tem email cadastrado</div>';
+                return;
+            }
+            
+            resultsDiv.innerHTML = `
+                <div class="alert alert-info">
+                    <div class="spinner-border spinner-border-sm me-2"></div>
+                    Gerando token e enviando notificações...
+                </div>
+            `;
+
+            // ✅ CORREÇÃO: Primeiro gerar token se necessário
+            const promises = [];
+            
+            if (gerarToken) {
+                promises.push(
+                    fetch(`/admin/wifi-users/generate-token/${usuario.id}`, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'}
+                    })
+                    .then(response => response.json())
+                    .then(tokenResult => {
+                        if (tokenResult.success) {
+                            console.log('✅ Token gerado:', tokenResult.token);
+                            console.log('✅ Link encurtado:', tokenResult.link);
+                            return tokenResult;
+                        } else {
+                            throw new Error('Falha ao gerar token: ' + tokenResult.error);
+                        }
+                    })
+                );
+            } else {
+                // Se não for gerar token, resolver com null
+                promises.push(Promise.resolve(null));
+            }
+
+            Promise.all(promises)
+                .then(([tokenResult]) => {
+                    // ✅ CORREÇÃO: Usar template padronizado COM token e link encurtado
+                    const linkComToken = tokenResult ? 
+                        tokenResult.link : 
+                        `${window.location.origin}/trocar-senha`;
+                    
+                    // Buscar dados completos do usuário para substituir variáveis
+                    const mensagemPadronizada = mensagem || getWhatsAppTemplatePadronizado(
+                        usuario.nome_completo,
+                        usuario.username,
+                        '{{ school.name }}',
+                        '[GRUPO]', // Será substituído no backend
+                        linkComToken
+                    );
+
+                    // ✅ CORREÇÃO: Preparar dados para envio com rotas corretas
+                    const envioPromises = [];
+                    
+                    // ✅ CORREÇÃO: Usar rota correta /api/whatsapp/send-message
+                    if (whatsapp && usuario.telefone) {
+                        envioPromises.push(
+                            fetch('/api/whatsapp/send-message', {  // ← CORREÇÃO AQUI
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({
+                                    phone: usuario.telefone,
+                                    message: mensagemPadronizada
+                                })
+                            }).then(response => response.json())
+                            .then(result => ({
+                                canal: 'whatsapp',
+                                sucesso: result.success,
+                                mensagem: result.success ? 'Enviado com sucesso' : (result.error || 'Erro desconhecido')
+                            }))
+                        );
+                    }
+                    
+                    // ✅ CORREÇÃO: Usar rota correta /api/notificacoes/enviar-individual
+                    if (email && usuario.email) {
+                        envioPromises.push(
+                            fetch('/api/notificacoes/enviar-individual', {  // ← CORREÇÃO AQUI
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({
+                                    username: usuario.username,
+                                    canais: ['email'],
+                                    mensagem: mensagemPadronizada
+                                })
+                            }).then(response => response.json())
+                            .then(result => ({
+                                canal: 'email',
+                                sucesso: result.success,
+                                mensagem: result.success ? 'Enviado com sucesso' : (result.error || 'Erro desconhecido')
+                            }))
+                        );
+                    }
+                    
+                    return Promise.all(envioPromises);
+                })
+                .then(resultados => {
+                    let resultadosHTML = '<div class="alert alert-success"><strong>✅ Resultados:</strong><br>';
+                    
+                    resultados.forEach(resultado => {
+                        const icone = resultado.sucesso ? '✅' : '❌';
+                        resultadosHTML += `${icone} ${resultado.canal}: ${resultado.mensagem}<br>`;
+                    });
+                    
+                    resultadosHTML += '</div>';
+                    resultsDiv.innerHTML = resultadosHTML;
+                    
+                    // Recarregar histórico
+                    carregarHistoricoNotificacoes(usuario.id);
+                })
+                .catch(error => {
+                    console.error('Erro:', error);
+                    resultsDiv.innerHTML = `<div class="alert alert-danger">❌ Erro: ${error.message}</div>`;
+                });
+        }
+
+        // ✅ FUNÇÃO GLOBAL: Alterar senha
+        function alterarSenha(userId, userName) {
+            console.log('🔐 Abrindo modal para:', userName);
+            
+            currentUserId = userId;
+            currentUserName = userName;
+            
+            // Preencher campos do modal
+            document.getElementById('userNameDisplaySchool').value = userName;
+            document.getElementById('newPasswordSchool').value = '';
+            document.getElementById('confirmPasswordSchool').value = '';
+            
+            // Esconder erro e limpar feedback
+            const errorDiv = document.getElementById('passwordErrorSchool');
+            const confirmFeedback = document.getElementById('confirmFeedbackSchool');
+            
+            if (errorDiv) {
+                errorDiv.textContent = '';
+                errorDiv.classList.add('d-none');
+            }
+            if (confirmFeedback) {
+                confirmFeedback.textContent = '';
+            }
+            
+            // Mostrar modal
+            const modal = new bootstrap.Modal(document.getElementById('changePasswordModalSchool'));
+            modal.show();
+        }
+
+        // ✅ FUNÇÃO GLOBAL: Excluir usuário
+        function excluirUsuario(userId, userName) {
+            if (confirm(`Tem certeza que deseja excluir o usuário "${userName}"?`)) {
+                // Obter school_id da URL atual ou do contexto
+                const currentUrl = window.location.href;
+                const schoolIdMatch = currentUrl.match(/escolas\/(\d+)/);
+                const schoolId = schoolIdMatch ? schoolIdMatch[1] : null;
+                
+                if (!schoolId) {
+                    alert('❌ Erro: Não foi possível identificar a escola.');
+                    return;
+                }
+                
+                fetch(`/escolas/${schoolId}/usuarios/excluir/${userId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => {
+                    console.log('📥 Status:', response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('📥 Dados JSON:', data);
+                    
+                    if (data && data.success) {
+                        const message = data.message || 'Usuário excluído com sucesso';
+                        alert('✅ ' + message);
+                        
+                        // Remover a linha
+                        const row = document.querySelector(`tr[data-user-id="${userId}"]`);
+                        if (row) {
+                            row.remove();
+                            updateUserCounters();
+                        } else {
+                            setTimeout(() => location.reload(), 1000);
+                        }
+                    } else {
+                        const errorMsg = data?.message || 'Erro desconhecido';
+                        alert('❌ ' + errorMsg);
+                    }
+                })
+                .catch(error => {
+                    console.error('❌ Erro de rede:', error);
+                    alert('❌ Erro de conexão: ' + error.message);
+                })
+            }
+        }
+
+        // ✅ FUNÇÕES DE FILTRO (GLOBAIS)
+        function filtrarUsuarios() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const rows = document.querySelectorAll('.user-row');
+            
+            rows.forEach(row => {
+                const name = row.getAttribute('data-name');
+                const email = row.getAttribute('data-email');
+                const username = row.getAttribute('data-username');
+                
+                const shouldShow = name.includes(searchTerm) || 
+                                 email.includes(searchTerm) || 
+                                 username.includes(searchTerm);
+                row.style.display = shouldShow ? '' : 'none';
+            });
+        }
+
+        function limparBusca() {
+            document.getElementById('searchInput').value = '';
+            const rows = document.querySelectorAll('.user-row');
+            rows.forEach(row => row.style.display = '');
+        }
+
+        function filtrarPorGrupo(grupo) {
+            const rows = document.querySelectorAll('.user-row');
+            rows.forEach(row => {
+                const userGrupo = row.getAttribute('data-grupo');
+                row.style.display = userGrupo === grupo ? '' : 'none';
+            });
+        }
+
+        function mostrarTodos() {
+            const rows = document.querySelectorAll('.user-row');
+            rows.forEach(row => row.style.display = '');
+        }
+
+        function updateUserCounters() {
+            const totalRows = document.querySelectorAll('.user-row').length;
+            const totalBadge = document.querySelector('.badge.bg-primary');
+            if (totalBadge) {
+                totalBadge.textContent = `${totalRows} usuários`;
+            }
+            console.log('📊 Total de usuários atualizado:', totalRows);
+        }
+
+        // ===================================================================
+        // INICIALIZAÇÃO QUANDO A PÁGINA CARREGAR
+        // ===================================================================
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🔧 Inicializando School Users...');
+            
+            // Configurar event listener do botão confirmar (ESCOLAS)
+            const confirmButton = document.getElementById('confirmChangePasswordSchool');
+            if (confirmButton) {
+                console.log('✅ Botão confirmar (escolas) encontrado');
+                
+                confirmButton.addEventListener('click', function() {
+                    console.log('🔄 Confirmar alteração de senha clicado');
+                    
+                    const newPassword = document.getElementById('newPasswordSchool').value;
+                    const confirmPassword = document.getElementById('confirmPasswordSchool').value;
+                    const errorDiv = document.getElementById('passwordErrorSchool');
+                    const confirmFeedback = document.getElementById('confirmFeedbackSchool');
+                    
+                    // Validar senhas
+                    if (!newPassword || !confirmPassword) {
+                        errorDiv.textContent = 'Preencha ambos os campos de senha.';
+                        errorDiv.classList.remove('d-none');
+                        return;
+                    }
+                    
+                    if (newPassword.length < 6) {
+                        errorDiv.textContent = 'A senha deve ter pelo menos 6 caracteres.';
+                        errorDiv.classList.remove('d-none');
+                        return;
+                    }
+                    
+                    if (newPassword !== confirmPassword) {
+                        errorDiv.textContent = 'As senhas não coincidem.';
+                        errorDiv.classList.remove('d-none');
+                        return;
+                    }
+                    
+                    // Esconder erro se tudo estiver ok (COM VERIFICAÇÃO DE NULL)
+                    if (errorDiv) {
+                        errorDiv.classList.add('d-none');
+                    }
+                    
+                    console.log('📤 Enviando requisição para usuário:', currentUserId);
+                    
+                    // Mostrar loading no botão
+                    const originalText = confirmButton.innerHTML;
+                    confirmButton.innerHTML = '<i class="bi bi-arrow-repeat spinner-border spinner-border-sm me-1"></i> Alterando...';
+                    confirmButton.disabled = true;
+                    
+                    // Enviar requisição para o backend
+                    fetch(`/admin/wifi-users/change-password/${currentUserId}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            nova_senha: newPassword
+                        })
+                    })
+                    .then(response => {
+                        console.log('📥 Resposta recebida, status:', response.status);
+                        return response.json();
+                    })
+                    .then(data => {
+                        console.log('📥 Dados recebidos:', data);
+                        
+                        // Restaurar botão
+                        confirmButton.innerHTML = originalText;
+                        confirmButton.disabled = false;
+                        
+                        if (data.success) {
+                            // Fechar modal e mostrar mensagem
+                            const modal = bootstrap.Modal.getInstance(document.getElementById('changePasswordModalSchool'));
+                            modal.hide();
+                            
+                            // Mostrar alerta de sucesso
+                            alert('✅ ' + data.message);
+                        } else {
+                            errorDiv.textContent = '❌ ' + data.message;
+                            errorDiv.classList.remove('d-none');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('❌ Erro na requisição:', error);
+                        
+                        // Restaurar botão
+                        confirmButton.innerHTML = originalText;
+                        confirmButton.disabled = false;
+                        
+                        errorDiv.textContent = '❌ Erro ao alterar senha: ' + error.message;
+                        errorDiv.classList.remove('d-none');
+                    });
+                });
+            } else {
+                console.warn('⚠️ Botão confirmar (escolas) NÃO encontrado');
+            }
+            
+            // Validação em tempo real da confirmação de senha (ESCOLAS)
+            const confirmPasswordInput = document.getElementById('confirmPasswordSchool');
+            if (confirmPasswordInput) {
+                confirmPasswordInput.addEventListener('input', function() {
+                    const newPassword = document.getElementById('newPasswordSchool').value;
+                    const confirmPassword = this.value;
+                    const confirmFeedback = document.getElementById('confirmFeedbackSchool');
+                    const errorDiv = document.getElementById('passwordErrorSchool');
+                    
+                    if (errorDiv && errorDiv.classList) {
+                        errorDiv.classList.add('d-none');
+                    }
+                    
+                    if (confirmPassword && newPassword !== confirmPassword) {
+                        confirmFeedback.textContent = '❌ As senhas não coincidem';
+                        confirmFeedback.style.color = '#dc3545';
+                    } else if (confirmPassword && newPassword === confirmPassword) {
+                        confirmFeedback.textContent = '✅ Senhas coincidem';
+                        confirmFeedback.style.color = '#198754';
+                    } else {
+                        confirmFeedback.textContent = '';
+                    }
+                });
+            }
+            
+            // Limpar erro ao digitar na nova senha (ESCOLAS)
+            const newPasswordInput = document.getElementById('newPasswordSchool');
+            if (newPasswordInput) {
+                newPasswordInput.addEventListener('input', function() {
+                    const errorDiv = document.getElementById('passwordErrorSchool');
+                    const confirmFeedback = document.getElementById('confirmFeedbackSchool');
+                    if (errorDiv && errorDiv.classList) {
+                        errorDiv.classList.add('d-none');
+                    }
+                    if (confirmFeedback) confirmFeedback.textContent = '';
+                });
+            }
+            
+            console.log('🎉 School Users inicializado com sucesso!');
+            
+            // Debug: Verificar se os links estão funcionando
+            console.log('🔗 Verificando links...');
+            
+            // Verificar link "Novo Usuário"
+            const novoUsuarioBtn = document.querySelector('a[href*="create_school_user"]');
+            if (novoUsuarioBtn) {
+                console.log('✅ Link "Novo Usuário" encontrado:', novoUsuarioBtn.href);
+            } else {
+                console.log('❌ Link "Novo Usuário" NÃO encontrado');
+            }
+        });
+    </script>
+    {% endblock %}
+</body>
+</html>

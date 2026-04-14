@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}FreeRADIUS - Wireless Manager{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Dashboard FreeRADIUS</h1>
+    </div>
+
+    <!-- Status do Serviço -->
+    <div class="row">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Status do Serviço
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {% if service_status.active %}
+                                    <span class="text-success">● Ativo</span>
+                                {% else %}
+                                    <span class="text-danger">● Inativo</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-server fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Clients RADIUS
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ clients_count }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-network-wired fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cards de Ação -->
+    <div class="row">
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Gerenciar Clients</h6>
+                </div>
+                <div class="card-body">
+                    <p>Adicione e gerencie clients RADIUS (controladoras UniFi/Omada).</p>
+                    <a href="{{ url_for('radius.radius_clients') }}" class="btn btn-primary btn-block">
+                        <i class="fas fa-network-wired"></i> Clients RADIUS
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-success">Testes</h6>
+                </div>
+                <div class="card-body">
+                    <p>Teste autenticações RADIUS e conectividade do serviço.</p>
+                    <a href="{{ url_for('radius.radius_test') }}" class="btn btn-success btn-block">
+                        <i class="fas fa-vial"></i> Testes RADIUS
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-info">Status do Serviço</h6>
+                </div>
+                <div class="card-body">
+                    <p>Verifique o status e reinicie o serviço FreeRADIUS.</p>
+                    <button id="refresh-status" class="btn btn-info btn-block">
+                        <i class="fas fa-sync-alt"></i> Atualizar Status
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Detalhado -->
+    <div class="card shadow mb-4">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary">Status do Serviço FreeRADIUS</h6>
+            <div>
+                <button id="restart-service" class="btn btn-warning btn-sm">
+                    <i class="fas fa-redo-alt"></i> Reiniciar Serviço
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div id="service-status-content">
+                <pre><code>{{ service_status.details }}</code></pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    // Atualizar status
+    $('#refresh-status').click(function() {
+        $.get("{{ url_for('radius.radius_service_status') }}", function(response) {
+            if (response.success) {
+                $('#service-status-content').html('<pre><code>' + response.details + '</code></pre>');
+                showAlert('success', 'Status atualizado com sucesso!');
+            } else {
+                showAlert('error', response.message);
+            }
+        });
+    });
+
+    // Reiniciar serviço
+    $('#restart-service').click(function() {
+        if (confirm('Tem certeza que deseja reiniciar o serviço FreeRADIUS?')) {
+            $.post("{{ url_for('radius.restart_radius_service_route') }}", function(response) {
+                if (response.success) {
+                    showAlert('success', response.message);
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    showAlert('error', response.message);
+                }
+            });
+        }
+    });
+
+    function showAlert(type, message) {
+        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+        const alert = `<div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="close" data-dismiss="alert">
+                <span>&times;</span>
+            </button>
+        </div>`;
+        $('.container-fluid').prepend(alert);
+    }
+});
+</script>
+{% endblock %}

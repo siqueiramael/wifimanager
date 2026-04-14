@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upload Concluído - Wireless Manager</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .success-header {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+        }
+        .token-card {
+            border-left: 4px solid #28a745;
+            transition: all 0.3s ease;
+        }
+        .token-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    {% extends "base.html" %}
+
+    {% block content %}
+    <div class="container-fluid">
+        <!-- Cabeçalho de Sucesso -->
+        <div class="card success-header text-white mb-4">
+            <div class="card-body text-center py-4">
+                <div style="font-size: 4rem;">🎉</div>
+                <h2 class="mb-2">Upload Concluído com Sucesso!</h2>
+                <p class="mb-0">{{ success_count }} usuários criados • Total no sistema: {{ total_usuarios }}</p>
+            </div>
+        </div>
+
+        <!-- Ações Rápidas -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <div style="font-size: 2.5rem;">📋</div>
+                        <h5>Gerenciar Usuários</h5>
+                        <a href="{{ url_for('admin.schools') }}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-people me-1"></i>Ver Usuários
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <div style="font-size: 2.5rem;">📤</div>
+                        <h5>Novo Upload</h5>
+                        <a href="{{ url_for('wifi.upload') }}" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-upload me-1"></i>Fazer Novo Upload
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <div style="font-size: 2.5rem;">🔔</div>
+                        <h5>Enviar Notificações</h5>
+                        <button class="btn btn-outline-warning btn-sm" data-bs-toggle="modal" data-bs-target="#notificacoesModal">
+                            <i class="bi bi-bell me-1"></i>Enviar Avisos
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <div style="font-size: 2.5rem;">📄</div>
+                        <h5>Gerar PDF</h5>
+                        <a href="{{ url_for('wifi.gerar_pdf_usuarios') }}" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-file-pdf me-1"></i>Baixar PDF
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        
+        <!-- Relatório de Tokens Gerados -->
+        {% if tokens_gerados %}
+        <div class="card">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-key me-2"></i>
+                    Tokens Gerados Automaticamente
+                </h5>
+                <div>
+                    <span class="badge bg-light text-primary fs-6">{{ tokens_gerados|length }} tokens</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>Tokens gerados com sucesso!</strong> Os usuários podem usar os links abaixo para definir sua senha no primeiro acesso.
+                </div>
+
+                <!-- Lista de Tokens -->
+                <div class="row">
+                    {% for token_info in tokens_gerados %}
+                    <div class="col-md-6 mb-3">
+                        <div class="card token-card">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="card-title mb-0">{{ token_info.nome_completo }}</h6>
+                                    <span class="badge bg-secondary">{{ token_info.username }}</span>
+                                </div>
+                                
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <i class="bi bi-link-45deg me-1"></i>
+                                        <strong>Link de Acesso:</strong>
+                                    </small>
+                                    <div class="input-group input-group-sm mt-1">
+                                        <input type="text" class="form-control" value="{{ token_info.link }}" 
+                                               id="link-{{ loop.index }}" readonly>
+                                        <button class="btn btn-outline-secondary" type="button" 
+                                                onclick="copiarLink('link-{{ loop.index }}')">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- ✅ ADICIONAR INFORMAÇÃO DO TELEFONE NO CARD -->
+                                {% if token_info.telefone %}
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <i class="bi bi-telephone me-1"></i>
+                                        <strong>Telefone:</strong> {{ token_info.telefone }}
+                                    </small>
+                                </div>
+                                {% endif %}
+
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        Token: {{ token_info.token[:8] }}...
+                                    </small>
+                                    <div class="form-check">
+                                        <input class="form-check-input usuario-checkbox" type="checkbox" 
+                                               value="{{ token_info.username }}" 
+                                               data-telefone="{{ token_info.telefone | default('') }}"
+                                               data-nome="{{ token_info.nome_completo }}"
+                                               checked>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Ações em Lote -->
+                <div class="d-flex gap-2 mt-4 p-3 bg-light rounded">
+                    <button class="btn btn-outline-primary btn-sm" onclick="selecionarTodosUsuarios()">
+                        <i class="bi bi-check-all me-1"></i>Selecionar Todos
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="limparSelecaoUsuarios()">
+                        <i class="bi bi-x-circle me-1"></i>Limpar Seleção
+                    </button>
+                    <div class="ms-auto">
+                        <span class="badge bg-success me-2" id="contadorSelecionados">{{ tokens_gerados|length }} selecionados</span>
+                        <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#notificacoesModal">
+                            <i class="bi bi-send me-1"></i>Enviar Notificações
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Modal de Notificações -->
+    <div class="modal fade" id="notificacoesModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title">
+                        <i class="bi bi-bell me-2"></i>Enviar Notificações
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        Selecione os canais para enviar as notificações de primeiro acesso.
+                    </div>
+
+                    <form id="formNotificacoes">
+                        <div class="mb-3">
+                            <label class="form-label">Canais de Envio:</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="canalWhatsApp" checked>
+                                <label class="form-check-label" for="canalWhatsApp">
+                                    <i class="bi bi-whatsapp me-1 text-success"></i> WhatsApp
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="canalEmail" checked disabled>
+                                <label class="form-check-label" for="canalEmail">
+                                    <i class="bi bi-envelope me-1 text-primary"></i> Email <small class="text-muted">(em breve)</small>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Mensagem Personalizada (opcional):</label>
+                            <textarea class="form-control" id="mensagemPersonalizada" rows="3" 
+                                      placeholder="Deixe em branco para usar a mensagem padrão..."></textarea>
+                        </div>
+
+                        <div class="alert alert-warning">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            <strong>Atenção:</strong> Esta ação enviará notificações para todos os usuários selecionados.
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-warning" onclick="enviarNotificacoes()">
+                        <i class="bi bi-send me-1"></i>Enviar Notificações
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+
+    {% block extra_js %}
+    <script>
+        // ✅ DEBUG: Exibir dados dos tokens no console
+        document.addEventListener('DOMContentLoaded', function() {
+            window.tokensData = {{ tokens_gerados | tojson }};
+            console.log('📋 Dados dos tokens carregados:', window.tokensData);
+            
+            // Verificar telefones disponíveis
+            if (window.tokensData) {
+                window.tokensData.forEach(token => {
+                    console.log(`👤 ${token.username}: ${token.telefone || 'SEM TELEFONE'}`);
+                });
+                
+                // Contar usuários com telefone
+                const comTelefone = window.tokensData.filter(t => t.telefone).length;
+                console.log(`📞 Usuários com telefone: ${comTelefone}/${window.tokensData.length}`);
+            }
+        });
+
+        // Contador de selecionados
+        function atualizarContador() {
+            const selecionados = document.querySelectorAll('.usuario-checkbox:checked').length;
+            document.getElementById('contadorSelecionados').textContent = selecionados + ' selecionados';
+        }
+
+        // Selecionar todos
+        function selecionarTodosUsuarios() {
+            document.querySelectorAll('.usuario-checkbox').forEach(checkbox => {
+                checkbox.checked = true;
+            });
+            atualizarContador();
+        }
+
+        // Limpar seleção
+        function limparSelecaoUsuarios() {
+            document.querySelectorAll('.usuario-checkbox').forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            atualizarContador();
+        }
+
+        // Copiar link
+        function copiarLink(id) {
+            const input = document.getElementById(id);
+            input.select();
+            navigator.clipboard.writeText(input.value).then(() => {
+                // Feedback visual
+                const btn = input.nextElementSibling;
+                const originalHTML = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check"></i>';
+                btn.classList.remove('btn-outline-secondary');
+                btn.classList.add('btn-success');
+                
+                setTimeout(() => {
+                    btn.innerHTML = originalHTML;
+                    btn.classList.remove('btn-success');
+                    btn.classList.add('btn-outline-secondary');
+                }, 2000);
+            });
+        }
+
+        // Event listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            // Atualizar contador quando checkboxes mudarem
+            document.querySelectorAll('.usuario-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', atualizarContador);
+            });
+            
+            // Inicializar contador
+            atualizarContador();
+        });
+
+        // ✅ FUNÇÃO CORRIGIDA: Envio de notificações WhatsApp
+        async function enviarNotificacoes() {
+            const canalWhatsApp = document.getElementById('canalWhatsApp').checked;
+            const mensagemPersonalizada = document.getElementById('mensagemPersonalizada').value;
+            
+            if (!canalWhatsApp) {
+                mostrarAlerta('❌ Aviso', 'Selecione pelo menos o canal WhatsApp!', 'error');
+                return;
+            }
+            
+            // ✅ CORREÇÃO: Coletar usuários selecionados usando dados dos atributos
+            const usuariosSelecionados = [];
+            const checkboxes = document.querySelectorAll('.usuario-checkbox:checked');
+            
+            checkboxes.forEach(checkbox => {
+                const username = checkbox.value;
+                const telefone = checkbox.getAttribute('data-telefone');
+                const nomeCompleto = checkbox.getAttribute('data-nome');
+                
+                console.log(`🔍 Verificando: ${username} - Telefone: ${telefone}`);
+                
+                if (telefone && telefone.trim() !== '') {
+                    // Limpar formatação do telefone (remover +, (), -, espaços)
+                    const telefoneLimpo = telefone.replace(/\D/g, '');
+                    
+                    if (telefoneLimpo.length >= 12) { // 55 + 10 ou 11 dígitos
+                        usuariosSelecionados.push({
+                            username: username,
+                            nome_completo: nomeCompleto,
+                            telefone: telefoneLimpo
+                        });
+                        console.log(`✅ ${username}: ${telefone} -> ${telefoneLimpo}`);
+                    } else {
+                        console.warn(`❌ Telefone inválido para ${username}: ${telefone} -> ${telefoneLimpo}`);
+                    }
+                } else {
+                    console.warn(`❌ Sem telefone para ${username}`);
+                }
+            });
+            
+            console.log(`📱 Usuários para notificar:`, usuariosSelecionados);
+            
+            if (usuariosSelecionados.length === 0) {
+                mostrarAlerta('❌ Aviso', 'Nenhum usuário com telefone selecionado! Verifique se os usuários têm telefone cadastrado.', 'error');
+                return;
+            }
+            
+            // Criar modal de progresso
+            const modalProgresso = criarModalProgressoWhatsApp(usuariosSelecionados.length);
+            
+            try {
+                const response = await fetch('/api/notificacoes/enviar-whatsapp', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        usuarios: usuariosSelecionados,
+                        mensagem: mensagemPersonalizada
+                    })
+                });
+                
+                const result = await response.json();
+                
+                // Fechar modal de notificações
+                const modalNotificacoes = bootstrap.Modal.getInstance(document.getElementById('notificacoesModal'));
+                if (modalNotificacoes) modalNotificacoes.hide();
+                
+                // Fechar modal de progresso
+                const modalProgressoInstance = bootstrap.Modal.getInstance(document.getElementById('whatsappProgressModal'));
+                if (modalProgressoInstance) modalProgressoInstance.hide();
+                
+                if (result.success) {
+                    // Mostrar resultados
+                    mostrarResultadosWhatsApp(result.resultados, result.resumo);
+                } else {
+                    mostrarAlerta('❌ Erro', result.error || 'Erro ao enviar notificações', 'error');
+                }
+                
+            } catch (error) {
+                mostrarAlerta('❌ Erro', 'Erro de conexão: ' + error.message, 'error');
+            }
+        }
+
+        // Função para criar modal de progresso do WhatsApp
+        function criarModalProgressoWhatsApp(total) {
+            // Remover modal anterior se existir
+            const modalAnterior = document.getElementById('whatsappProgressModal');
+            if (modalAnterior) modalAnterior.remove();
+            
+            const modalHtml = `
+                <div class="modal fade" id="whatsappProgressModal" tabindex="-1" data-bs-backdrop="static">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header bg-success text-white">
+                                <h5 class="modal-title">📱 Enviando Notificações WhatsApp</h5>
+                            </div>
+                            <div class="modal-body">
+                                <div class="alert alert-info">
+                                    <i class="bi bi-info-circle me-2"></i>
+                                    Enviando notificações para ${total} usuários selecionados...
+                                </div>
+                                <div class="progress mb-3" style="height: 25px;">
+                                    <div id="whatsappProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" 
+                                         role="progressbar" style="width: 0%">
+                                        <span id="whatsappProgressPercent">0%</span>
+                                    </div>
+                                </div>
+                                <div id="whatsappProgressText" class="text-center mb-3">
+                                    <strong>Processando...</strong> (0/${total})
+                                </div>
+                                <div id="whatsappProgressResults" style="max-height: 300px; overflow-y: auto; font-size: 0.9em;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            const modal = new bootstrap.Modal(document.getElementById('whatsappProgressModal'));
+            modal.show();
+            
+            return modal;
+        }
+
+        // Função para mostrar resultados do WhatsApp
+        function mostrarResultadosWhatsApp(resultados, resumo) {
+            // Remover modal anterior se existir
+            const modalAnterior = document.getElementById('resultadosWhatsAppModal');
+            if (modalAnterior) modalAnterior.remove();
+            
+            const modalHtml = `
+                <div class="modal fade" id="resultadosWhatsAppModal" tabindex="-1">
+                    <div class="modal-dialog modal-xl">
+                        <div class="modal-content">
+                            <div class="modal-header ${resumo.erros === 0 ? 'bg-success' : 'bg-warning'} text-white">
+                                <h5 class="modal-title">📊 Resultados do Envio</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="alert ${resumo.erros === 0 ? 'alert-success' : 'alert-warning'}">
+                                    <h6>📋 Resumo do Envio</h6>
+                                    <strong>Total:</strong> ${resumo.total} usuários<br>
+                                    <strong>✅ Sucessos:</strong> ${resumo.sucessos}<br>
+                                    <strong>❌ Erros:</strong> ${resumo.erros}
+                                </div>
+                                
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-striped">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th>Usuário</th>
+                                                <th>Status</th>
+                                                <th>Detalhes</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${resultados.map(resultado => `
+                                                <tr>
+                                                    <td><strong>${resultado.username}</strong></td>
+                                                    <td>
+                                                        ${resultado.sucesso ? 
+                                                            '<span class="badge bg-success">✅ Enviado</span>' : 
+                                                            '<span class="badge bg-danger">❌ Erro</span>'}
+                                                    </td>
+                                                    <td>${resultado.mensagem}</td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            const modal = new bootstrap.Modal(document.getElementById('resultadosWhatsAppModal'));
+            modal.show();
+        }
+
+        // Função auxiliar para mostrar alertas
+        function mostrarAlerta(titulo, mensagem, tipo = 'info') {
+            // Implementação simples de alerta
+            alert(`[${titulo}] ${mensagem}`);
+        }
+    </script>
+    {% endblock %}
+</body>
+</html>

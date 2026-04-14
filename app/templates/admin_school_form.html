@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{% if school %}Editar Escola{% else %}Nova Escola{% endif %}</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body>
+    {% extends "base.html" %}
+
+    {% block content %}
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <!-- Cabeçalho -->
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h2 class="mb-1">
+                            <i class="bi bi-{% if school %}pencil-square{% else %}plus-circle{% endif %} me-2"></i>
+                            {% if school %}Editar Escola{% else %}Nova Escola{% endif %}
+                        </h2>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb mb-0">
+                                <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+                                <li class="breadcrumb-item"><a href="{{ url_for('admin.schools') }}">Escolas</a></li>
+                                <li class="breadcrumb-item active">{% if school %}Editar{% else %}Nova{% endif %}</li>
+                            </ol>
+                        </nav>
+                    </div>
+                    <a href="{{ url_for('admin.schools') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-1"></i>Voltar
+                    </a>
+                </div>
+
+                <!-- Formulário -->
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-building me-2"></i>
+                            Dados da Escola
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        {% with messages = get_flashed_messages(with_categories=true) %}
+                            {% if messages %}
+                                {% for category, message in messages %}
+                                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show">
+                                        <i class="bi bi-{{ 'exclamation-triangle' if category == 'error' else 'check-circle' }} me-2"></i>
+                                        {{ message }}
+                                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                    </div>
+                                {% endfor %}
+                            {% endif %}
+                        {% endwith %}
+
+                        <form method="POST">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="name" class="form-label">
+                                            <i class="bi bi-building me-1"></i>Nome da Escola *
+                                        </label>
+                                        <input type="text" class="form-control" id="name" name="name" 
+                                               value="{{ school.name if school }}" required
+                                               placeholder="Ex: Escola Municipal Centro">
+                                        <div class="form-text">Nome completo da escola</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="code" class="form-label">
+                                            <i class="bi bi-code me-1"></i>Código da Escola *
+                                        </label>
+                                        <input type="text" class="form-control text-uppercase" id="code" name="code" 
+                                               value="{{ school.code if school }}" required
+                                               placeholder="Ex: EM_CENTRO" maxlength="20">
+                                        <div class="form-text">Código único para identificação (máx. 20 caracteres)</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Informações sobre Grupos -->
+                            <div class="row mt-4">
+                                <div class="col-12">
+                                    <div class="alert alert-info">
+                                        <h6 class="alert-heading">
+                                            <i class="bi bi-info-circle me-2"></i>Grupos Disponíveis
+                                        </h6>
+                                        <p class="mb-2">Esta escola terá os seguintes grupos de usuários WiFi:</p>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            {% for grupo in ['Professores', 'Alunos', 'Funcionários', 'Outros'] %}
+                                                <span class="badge bg-primary">{{ grupo }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Ações -->
+                            <div class="row mt-4">
+                                <div class="col-12">
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="bi bi-{% if school %}check-lg{% else %}plus-lg{% endif %} me-1"></i>
+                                            {% if school %}Atualizar Escola{% else %}Criar Escola{% endif %}
+                                        </button>
+                                        <a href="{{ url_for('admin.schools') }}" class="btn btn-outline-secondary">
+                                            <i class="bi bi-x-lg me-1"></i>Cancelar
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Informações Adicionais -->
+                {% if school %}
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">
+                                    <i class="bi bi-people me-2"></i>Estatísticas da Escola
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row text-center">
+                                    <div class="col-6">
+                                        <div class="border-end">
+                                            <h4 class="text-primary mb-1">{{ school.wifi_users|length }}</h4>
+                                            <small class="text-muted">Total Usuários</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <h4 class="text-success mb-1">{{ school.grupos_disponiveis|length }}</h4>
+                                        <small class="text-muted">Grupos Disponíveis</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">
+                                    <i class="bi bi-calendar me-2"></i>Informações
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <small class="text-muted">Criada em:</small>
+                                <p class="mb-2">{{ school.created_at.strftime('%d/%m/%Y %H:%M') if school.created_at }}</p>
+                                
+                                <small class="text-muted">Última atualização:</small>
+                                <p class="mb-0">Agora</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+</body>
+</html>

@@ -1,0 +1,1476 @@
+{% extends "base.html" %}
+
+{% block title %}Notificações - Wireless Manager{% endblock %}
+
+{% block page_title %}📢 Sistema de Notificações{% endblock %}
+
+{% block extra_css %}
+<style>
+    .notification-card { 
+        border-left: 4px solid #007bff; 
+        padding-left: 15px; 
+        margin-bottom: 15px; 
+    }
+    .status-pendente { border-left-color: #ffc107; }
+    .status-enviado { border-left-color: #28a745; }
+    .status-erro { border-left-color: #dc3545; }
+    
+    .user-avatar { 
+        width: 40px; 
+        height: 40px; 
+        border-radius: 50%; 
+        background: var(--primary-color); 
+        color: white; 
+        display: flex; 
+        align-items: center; 
+        justify-content: center; 
+        font-weight: bold; 
+    }
+    
+    .channel-badge { font-size: 0.7em; }
+    .progress-modal { z-index: 1060; }
+    
+    /* Cards de ação rápida */
+    .action-card {
+        transition: all 0.3s ease;
+        border: none;
+        height: 100%;
+    }
+    .action-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+    
+    /* Badges personalizados */
+    .badge-whatsapp { background: linear-gradient(135deg, #25D366, #128C7E); }
+    .badge-email { background: linear-gradient(135deg, #EA4335, #D14836); }
+    
+    /* Loading personalizado */
+    .loading-spinner {
+        width: 3rem;
+        height: 3rem;
+        border-width: 0.3em;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Sidebar de Estatísticas e Filtros -->
+    <div class="col-lg-3 mb-4">
+        <!-- Card de Estatísticas -->
+        <div class="card">
+            <div class="card-header bg-transparent">
+                <h6 class="card-title mb-0">
+                    <i class="bi bi-graph-up me-2"></i>Estatísticas
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <h3 id="totalNotificacoes" class="text-primary">-</h3>
+                    <small class="text-muted">Total de Envios</small>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-success">
+                        <i class="bi bi-check-circle me-1"></i>Sucesso:
+                    </span>
+                    <strong id="statsSucesso" class="text-success">-</strong>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-warning">
+                        <i class="bi bi-clock me-1"></i>Pendente:
+                    </span>
+                    <strong id="statsPendente" class="text-warning">-</strong>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-danger">
+                        <i class="bi bi-x-circle me-1"></i>Erro:
+                    </span>
+                    <strong id="statsErro" class="text-danger">-</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card de Filtros -->
+        <div class="card mt-3">
+            <div class="card-header bg-transparent">
+                <h6 class="card-title mb-0">
+                    <i class="bi bi-funnel me-2"></i>Filtros
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Tipo:</label>
+                    <select class="form-select" id="filtroTipo">
+                        <option value="">Todos</option>
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="email">Email</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Status:</label>
+                    <select class="form-select" id="filtroStatus">
+                        <option value="">Todos</option>
+                        <option value="enviado">Enviado</option>
+                        <option value="pendente">Pendente</option>
+                        <option value="erro">Erro</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary btn-sm w-100" onclick="aplicarFiltros()">
+                    <i class="bi bi-funnel me-1"></i>Aplicar Filtros
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Conteúdo Principal -->
+    <div class="col-lg-9">
+        <!-- Cards de Ação Rápida -->
+        <div class="row mb-4">
+            <div class="col-md-4 mb-3">
+                <div class="card action-card text-white bg-primary">
+                    <div class="card-body text-center">
+                        <i class="bi bi-person display-4 d-block mb-3"></i>
+                        <h5>Individual</h5>
+                        <p class="mb-3">Envie para um usuário específico</p>
+                        <button class="btn btn-light btn-sm" onclick="abrirModalIndividual()">
+                            <i class="bi bi-send me-1"></i>Enviar Notificação
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4 mb-3">
+                <div class="card action-card text-white bg-success">
+                    <div class="card-body text-center">
+                        <i class="bi bi-people display-4 d-block mb-3"></i>
+                        <h5>Em Massa</h5>
+                        <p class="mb-3">Envie para múltiplos usuários</p>
+                        <button class="btn btn-light btn-sm" onclick="abrirModalMassa()">
+                            <i class="bi bi-send-check me-1"></i>Envio em Lote
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4 mb-3">
+                <div class="card action-card text-white bg-info">
+                    <div class="card-body text-center">
+                        <i class="bi bi-graph-up display-4 d-block mb-3"></i>
+                        <h5>Relatórios</h5>
+                        <p class="mb-3">Verifique o histórico</p>
+                        <button class="btn btn-light btn-sm" onclick="carregarHistorico()">
+                            <i class="bi bi-clock-history me-1"></i>Ver Histórico
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Histórico de Notificações -->
+        <div class="card">
+            <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-clock-history me-2"></i>Histórico de Notificações
+                </h5>
+                <button class="btn btn-outline-primary btn-sm" onclick="carregarHistorico()">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Atualizar
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="loadingHistorico" class="text-center py-4">
+                    <div class="loading-spinner spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Carregando...</span>
+                    </div>
+                    <p class="text-muted mt-2">Carregando histórico...</p>
+                </div>
+                <div id="historicoNotificacoes"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Envio em Massa REORGANIZADO -->
+<div class="modal fade" id="modalMassa" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="bi bi-people me-2"></i>Envio em Massa
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="container-fluid">
+                    <div class="row g-0" style="min-height: 500px;">
+                        
+                        <!-- Sidebar de Filtros -->
+                        <div class="col-md-3 bg-light border-end">
+                            <div class="p-3">
+                                <h6 class="mb-3">
+                                    <i class="bi bi-funnel me-2"></i>Filtros
+                                </h6>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Escola:</label>
+                                    <select class="form-select form-select-sm" id="filtroEscolaMassa">
+                                        <option value="">Todas as escolas</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Grupo:</label>
+                                    <select class="form-select form-select-sm" id="filtroGrupoMassa">
+                                        <option value="">Todos os grupos</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Canais Disponíveis:</label>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="filtroWhatsAppMassa" checked onchange="aplicarSelecaoAutomatica()">
+                                        <label class="form-check-label small" for="filtroWhatsAppMassa">
+                                            <i class="bi bi-whatsapp me-1 text-success"></i>Com WhatsApp
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="filtroEmailMassa" checked onchange="aplicarSelecaoAutomatica()">
+                                        <label class="form-check-label small" for="filtroEmailMassa">
+                                            <i class="bi bi-envelope me-1 text-primary"></i>Com Email
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <button class="btn btn-primary btn-sm w-100 mb-2" onclick="carregarUsuariosMassa()">
+                                    <i class="bi bi-funnel me-1"></i>Aplicar Filtros
+                                </button>
+                                
+                                <hr>
+                                
+                                <div class="d-grid gap-2">
+                                    <button class="btn btn-outline-success btn-sm" onclick="selecionarTodos()">
+                                        <i class="bi bi-check-all me-1"></i>Selecionar Todos
+                                    </button>
+                                    <button class="btn btn-outline-secondary btn-sm" onclick="limparSelecao()">
+                                        <i class="bi bi-x-circle me-1"></i>Limpar Seleção
+                                    </button>
+                                </div>
+                                
+                                <div class="mt-3 p-2 bg-white rounded border">
+                                    <small class="text-muted">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        <strong id="contadorSelecionados">0</strong> selecionados
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Área Principal -->
+                        <div class="col-md-9">
+                            <div class="p-3">
+                                
+                                <!-- Cabeçalho da Lista -->
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0">
+                                        <i class="bi bi-people me-2"></i>Usuários Encontrados
+                                    </h6>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="selecaoAutomatica" checked>
+                                        <label class="form-check-label small" for="selecaoAutomatica">
+                                            Auto-selecionar
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- Lista de Usuários -->
+                                <div class="card">
+                                    <div class="card-body p-0">
+                                        <div id="loadingMassa" class="text-center py-5" style="display: none;">
+                                            <div class="loading-spinner spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Carregando...</span>
+                                            </div>
+                                            <p class="text-muted mt-2">Carregando usuários...</p>
+                                        </div>
+                                        <div id="listaUsuariosMassa" class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                                            <div class="text-center py-5 text-muted">
+                                                <i class="bi bi-people display-6 d-block mb-2"></i>
+                                                <p>Use os filtros ao lado para carregar usuários</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Configuração do Envio -->
+                                <div class="card mt-3">
+                                    <div class="card-header bg-light py-2">
+                                        <h6 class="card-title mb-0">
+                                            <i class="bi bi-gear me-2"></i>Configuração do Envio
+                                        </h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label class="form-label small fw-bold">Canais de Envio:</label>
+                                                    <div class="form-check">
+                                                        <input class="form-check-input" type="checkbox" id="canalWhatsAppMassa" checked>
+                                                        <label class="form-check-label small" for="canalWhatsAppMassa">
+                                                            <i class="bi bi-whatsapp me-1 text-success"></i>WhatsApp
+                                                        </label>
+                                                    </div>
+                                                    <div class="form-check">
+                                                        <input class="form-check-input" type="checkbox" id="canalEmailMassa" checked>
+                                                        <label class="form-check-label small" for="canalEmailMassa">
+                                                            <i class="bi bi-envelope me-1 text-primary"></i>Email
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label class="form-label small fw-bold">Mensagem Personalizada:</label>
+                                                    <textarea class="form-control form-control-sm" id="mensagemMassa" rows="3" 
+                                                              placeholder="Deixe em branco para usar o template padrão..."></textarea>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="alert alert-info py-2">
+                                            <small>
+                                                <i class="bi bi-lightbulb me-1"></i>
+                                                <strong>Variáveis disponíveis:</strong> {nome}, {usuario}, {link}, {escola}, {grupo}
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="me-auto">
+                    <span class="badge bg-success" id="contadorTotal">Total: 0</span>
+                    <span class="badge bg-warning ms-2" id="contadorWhatsApp">WhatsApp: 0</span>
+                    <span class="badge bg-primary ms-2" id="contadorEmail">Email: 0</span>
+                </div>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle me-1"></i>Cancelar
+                </button>
+                <!-- ✅ BOTÃO DE ENVIO EM MASSA VISÍVEL -->
+                <button type="button" class="btn btn-success" onclick="iniciarEnvioMassa()">
+                    <i class="bi bi-rocket-takeoff me-1"></i>Iniciar Envio em Massa
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =============================================================================
+    // VARIÁVEIS GLOBAIS
+    // =============================================================================
+    let usuarioSelecionado = null;
+    let paginaAtual = 1;
+    const porPagina = 20;
+    let usuariosMassa = [];
+    let usuariosSelecionados = [];
+
+    // ✅ TEMPLATE PADRÃO PARA WHATSAPP
+    function getWhatsAppTemplate(nome, usuario, escola, grupo, link) {
+        return `Olá ${nome}! 
+
+Sua conta WiFi foi criada! 
+
+👤 *Usuário:* ${usuario}
+🏫 *Escola:* ${escola}  
+👥 *Grupo:* ${grupo}
+
+🔗 *Link de acesso:* ${link}
+
+*Instruções:*
+1. Acesse o link acima
+2. Defina sua senha pessoal
+3. Use as credenciais para conectar no WiFi
+
+⚠️ *Este link expira em 30 dias.*`;
+    }
+
+    // =============================================================================
+    // INICIALIZAÇÃO
+    // =============================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        carregarEstatisticas();
+        carregarHistorico();
+        
+        // Event listener para preview automático
+        document.getElementById('mensagemPersonalizada').addEventListener('input', atualizarPreview);
+    });
+
+    // =============================================================================
+    // ESTATÍSTICAS
+    // =============================================================================
+    async function carregarEstatisticas() {
+        try {
+            const response = await fetch('/api/notificacoes/historico?por_pagina=1');
+            const data = await response.json();
+            
+            if (data.success) {
+                const notificacoes = data.notificacoes;
+                const total = data.total;
+                const sucesso = notificacoes.filter(n => n.status === 'enviado').length;
+                const pendente = notificacoes.filter(n => n.status === 'pendente').length;
+                const erro = notificacoes.filter(n => n.status === 'erro').length;
+                
+                document.getElementById('totalNotificacoes').textContent = total;
+                document.getElementById('statsSucesso').textContent = sucesso;
+                document.getElementById('statsPendente').textContent = pendente;
+                document.getElementById('statsErro').textContent = erro;
+            }
+        } catch (error) {
+            console.error('Erro ao carregar estatísticas:', error);
+        }
+    }
+
+    // =============================================================================
+    // HISTÓRICO DE NOTIFICAÇÕES
+    // =============================================================================
+    async function carregarHistorico() {
+        const loading = document.getElementById('loadingHistorico');
+        const historicoDiv = document.getElementById('historicoNotificacoes');
+        
+        loading.style.display = 'block';
+        historicoDiv.innerHTML = '';
+        
+        try {
+            const tipo = document.getElementById('filtroTipo').value;
+            const status = document.getElementById('filtroStatus').value;
+            
+            let url = `/api/notificacoes/historico?pagina=${paginaAtual}&por_pagina=${porPagina}`;
+            if (tipo) url += `&tipo=${tipo}`;
+            if (status) url += `&status=${status}`;
+            
+            const response = await fetch(url);
+            const data = await response.json();
+            
+            if (data.success) {
+                exibirHistorico(data.notificacoes, data.total, data.pagina, data.paginas);
+                carregarEstatisticas();
+            } else {
+                historicoDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        Erro ao carregar histórico: ${data.error}
+                    </div>
+                `;
+            }
+        } catch (error) {
+            historicoDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    Erro: ${error.message}
+                </div>
+            `;
+        } finally {
+            loading.style.display = 'none';
+        }
+    }
+
+    function exibirHistorico(notificacoes, total, pagina, totalPaginas) {
+        const historicoDiv = document.getElementById('historicoNotificacoes');
+        
+        if (notificacoes.length === 0) {
+            historicoDiv.innerHTML = `
+                <div class="alert alert-info text-center">
+                    <i class="bi bi-inbox display-4 d-block mb-2"></i>
+                    <h5>Nenhuma notificação encontrada</h5>
+                </div>
+            `;
+            return;
+        }
+        
+        let html = `
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Usuário</th>
+                            <th>Canal</th>
+                            <th>Status</th>
+                            <th>Data Envio</th>
+                            <th>Data Entrega</th>
+                            <th class="text-center">Detalhes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        notificacoes.forEach(notif => {
+            const dataEnvio = new Date(notif.data_envio).toLocaleString();
+            const dataEntrega = notif.data_entrega ? new Date(notif.data_entrega).toLocaleString() : '-';
+            
+            let statusBadge = '';
+            if (notif.status === 'enviado') {
+                statusBadge = '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Enviado</span>';
+            } else if (notif.status === 'pendente') {
+                statusBadge = '<span class="badge bg-warning"><i class="bi bi-clock me-1"></i>Pendente</span>';
+            } else {
+                statusBadge = '<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Erro</span>';
+            }
+            
+            let canalBadge = '';
+            if (notif.tipo === 'whatsapp') {
+                canalBadge = '<span class="badge badge-whatsapp"><i class="bi bi-whatsapp me-1"></i>WhatsApp</span>';
+            } else {
+                canalBadge = '<span class="badge bg-primary"><i class="bi bi-envelope me-1"></i>Email</span>';
+            }
+            
+            html += `
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="user-avatar me-2">
+                                ${notif.usuario_username ? notif.usuario_username[0].toUpperCase() : 'U'}
+                            </div>
+                            <div>
+                                <strong>${notif.usuario_username}</strong>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${canalBadge}</td>
+                    <td>${statusBadge}</td>
+                    <td><small class="text-muted">${dataEnvio}</small></td>
+                    <td><small class="text-muted">${dataEntrega}</small></td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-info" onclick="verDetalhesNotificacao(${notif.id})">
+                            <i class="bi bi-search"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        });
+        
+        html += `
+                    </tbody>
+                </table>
+            </div>
+        `;
+        
+        // Paginação
+        if (totalPaginas > 1) {
+            html += `
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <small class="text-muted">
+                        Página ${pagina} de ${totalPaginas} • ${total} notificações
+                    </small>
+                    <div class="btn-group">
+                        <button class="btn btn-outline-secondary btn-sm" ${pagina === 1 ? 'disabled' : ''} 
+                                onclick="mudarPagina(${pagina - 1})">
+                            <i class="bi bi-chevron-left"></i> Anterior
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" ${pagina === totalPaginas ? 'disabled' : ''} 
+                                onclick="mudarPagina(${pagina + 1})">
+                            Próxima <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        historicoDiv.innerHTML = html;
+    }
+
+    function mudarPagina(novaPagina) {
+        paginaAtual = novaPagina;
+        carregarHistorico();
+    }
+
+    function aplicarFiltros() {
+        paginaAtual = 1;
+        carregarHistorico();
+    }
+
+    // =============================================================================
+    // MODAL INDIVIDUAL - FUNÇÕES PRINCIPAIS
+    // =============================================================================
+    function abrirModalIndividual() {
+        usuarioSelecionado = null;
+        document.getElementById('formIndividual').reset();
+        document.getElementById('resultadoBuscaUsuario').innerHTML = '';
+        document.getElementById('canalWhatsApp').checked = true;
+        document.getElementById('canalWhatsApp').disabled = false;
+        document.getElementById('canalEmail').checked = true;
+        document.getElementById('canalEmail').disabled = false;
+        
+        const modal = new bootstrap.Modal(document.getElementById('modalIndividual'));
+        modal.show();
+    }
+
+    async function buscarUsuarioIndividual() {
+        const termo = document.getElementById('buscarUsuario').value.trim();
+        const resultadoDiv = document.getElementById('resultadoBuscaUsuario');
+        
+        if (!termo) {
+            resultadoDiv.innerHTML = '<div class="alert alert-warning">Digite um termo para buscar</div>';
+            return;
+        }
+        
+        resultadoDiv.innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border spinner-border-sm text-primary" role="status">
+                    <span class="visually-hidden">Buscando...</span>
+                </div>
+                <small class="text-muted">Buscando usuários...</small>
+            </div>
+        `;
+        
+        try {
+            const response = await fetch(`/api/contatos/buscar?termo=${encodeURIComponent(termo)}`);
+            const result = await response.json();
+            
+            if (result.success && result.contatos.length > 0) {
+                let html = '<div class="list-group">';
+                
+                result.contatos.forEach(usuario => {
+                    const whatsappIcon = usuario.tem_whatsapp ? '<i class="bi bi-whatsapp text-success"></i>' : '<i class="bi bi-x-circle text-danger"></i>';
+                    const emailIcon = usuario.tem_email ? '<i class="bi bi-envelope text-primary"></i>' : '<i class="bi bi-x-circle text-danger"></i>';
+                    
+                    html += `
+                        <a href="#" class="list-group-item list-group-item-action" 
+                           onclick="selecionarUsuarioCompleto(${JSON.stringify(usuario).replace(/"/g, '&quot;')})">
+                            <div class="d-flex w-100 justify-content-between">
+                                <h6 class="mb-1">${usuario.nome_completo}</h6>
+                                <small class="text-muted">${usuario.username}</small>
+                            </div>
+                            <p class="mb-1">${usuario.escola} • ${usuario.grupo}</p>
+                            <div class="d-flex justify-content-between">
+                                <small>
+                                    ${whatsappIcon} ${usuario.telefone || 'Não cadastrado'}
+                                </small>
+                                <small>
+                                    ${emailIcon} ${usuario.email || 'Não cadastrado'}
+                                </small>
+                            </div>
+                            ${usuario.cpf ? `<small><strong>CPF:</strong> ${usuario.cpf}</small><br>` : ''}
+                            ${usuario.matricula ? `<small><strong>Matrícula:</strong> ${usuario.matricula}</small>` : ''}
+                        </a>
+                    `;
+                });
+                
+                html += '</div>';
+                resultadoDiv.innerHTML = html;
+            } else {
+                resultadoDiv.innerHTML = `
+                    <div class="alert alert-warning">
+                        Nenhum usuário encontrado na base local.
+                        <button class="btn btn-sm btn-outline-secondary ms-2" onclick="buscarNoCHR('${termo}')">
+                            <i class="bi bi-search me-1"></i>Buscar no CHR
+                        </button>
+                    </div>
+                `;
+            }
+        } catch (error) {
+            resultadoDiv.innerHTML = `<div class="alert alert-danger">Erro na busca: ${error.message}</div>`;
+        }
+    }
+
+    function selecionarUsuarioCompleto(usuario) {
+        usuarioSelecionado = usuario;
+        
+        let html = `
+            <div class="alert alert-success">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <i class="bi bi-check-circle me-2"></i>
+                        <strong>Usuário selecionado:</strong> ${usuario.nome_completo} (${usuario.username})
+                        <br><strong>Escola:</strong> ${usuario.escola} • <strong>Grupo:</strong> ${usuario.grupo}
+                    </div>
+                    <button class="btn btn-sm btn-outline-info" onclick="verDetalhesCompletos(${JSON.stringify(usuario).replace(/"/g, '&quot;')})">
+                        <i class="bi bi-info-circle me-1"></i>Detalhes
+                    </button>
+                </div>
+        `;
+        
+        if (usuario.email) {
+            html += `<br><strong><i class="bi bi-envelope me-1"></i>Email:</strong> ${usuario.email}`;
+        } else {
+            html += `<br><small class="text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Sem email cadastrado</small>`;
+        }
+        
+        if (usuario.telefone) {
+            html += `<br><strong><i class="bi bi-whatsapp me-1"></i>WhatsApp:</strong> ${usuario.telefone}`;
+        } else {
+            html += `<br><small class="text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Sem telefone cadastrado</small>`;
+        }
+        
+        html += `</div>`;
+        
+        document.getElementById('resultadoBuscaUsuario').innerHTML = html;
+        
+        // Auto-ajustar canais disponíveis
+        document.getElementById('canalEmail').checked = usuario.tem_email;
+        document.getElementById('canalWhatsApp').checked = usuario.tem_whatsapp;
+        
+        if (!usuario.tem_email) {
+            document.getElementById('canalEmail').disabled = true;
+        } else {
+            document.getElementById('canalEmail').disabled = false;
+        }
+        
+        if (!usuario.tem_whatsapp) {
+            document.getElementById('canalWhatsApp').disabled = true;
+        } else {
+            document.getElementById('canalWhatsApp').disabled = false;
+        }
+        
+        // Atualizar preview automaticamente
+        atualizarPreview();
+    }
+
+    function atualizarPreview() {
+        const mensagem = document.getElementById('mensagemPersonalizada').value;
+        const usuario = usuarioSelecionado;
+        
+        let previewHtml = '';
+        
+        if (!usuario) {
+            previewHtml = '<div class="text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Selecione um usuário primeiro</div>';
+        } else if (mensagem) {
+            // Aplicar variáveis na mensagem personalizada
+            previewHtml = mensagem
+                .replace(/{nome}/g, usuario.nome_completo || usuario.username)
+                .replace(/{usuario}/g, usuario.username)
+                .replace(/{link}/g, `${window.location.origin}/trocar-senha?token=[TOKEN]`)
+                .replace(/{escola}/g, usuario.escola || '')
+                .replace(/{grupo}/g, usuario.grupo || '')
+                .replace(/\n/g, '<br>');
+        } else {
+            // ✅ CORREÇÃO: Mensagem padrão padronizada
+            previewHtml = `Olá <strong>${usuario.nome_completo || usuario.username}</strong>! <br><br>
+
+Sua conta WiFi foi criada! <br><br>
+
+👤 <strong>Usuário:</strong> ${usuario.username}<br>
+🏫 <strong>Escola:</strong> ${usuario.escola || 'N/A'}<br>  
+👥 <strong>Grupo:</strong> ${usuario.grupo || 'N/A'}<br><br>
+
+🔗 <strong>Link de acesso:</strong> ${window.location.origin}/trocar-senha?token=[TOKEN]<br><br>
+
+<strong>Instruções:</strong><br>
+1. Acesse o link acima<br>
+2. Defina sua senha pessoal<br>
+3. Use as credenciais para conectar no WiFi<br><br>
+
+⚠️ <strong>Este link expira em 30 dias.</strong>`;
+        }
+        
+        document.getElementById('previewMensagem').innerHTML = previewHtml;
+    }
+
+    // =============================================================================
+    // ENVIO INDIVIDUAL - CORRIGIDA COM TEMPLATE PADRÃO
+    // =============================================================================
+    async function enviarNotificacaoIndividual() {
+        if (!usuarioSelecionado) {
+            mostrarConfirmacao('❌ Aviso', 'Selecione um usuário primeiro!', 'error');
+            return;
+        }
+        
+        const canalWhatsApp = document.getElementById('canalWhatsApp').checked;
+        const canalEmail = document.getElementById('canalEmail').checked;
+        const mensagemPersonalizada = document.getElementById('mensagemPersonalizada').value;
+        
+        if (!canalWhatsApp && !canalEmail) {
+            mostrarConfirmacao('❌ Aviso', 'Selecione pelo menos um canal!', 'error');
+            return;
+        }
+        
+        // Mostrar loading
+        const enviarBtn = document.querySelector('#modalIndividual .btn-primary');
+        const originalText = enviarBtn.innerHTML;
+        enviarBtn.innerHTML = '<i class="bi bi-arrow-repeat spinner-border spinner-border-sm me-1"></i> Enviando...';
+        enviarBtn.disabled = true;
+        
+        try {
+            let resultados = [];
+            
+            // ✅ CORREÇÃO: Buscar usuário completo para obter grupo correto
+            let usuarioCompleto = null;
+            try {
+                const userResponse = await fetch(`/api/contatos/buscar?termo=${encodeURIComponent(usuarioSelecionado.username)}`);
+                const userResult = await userResponse.json();
+                if (userResult.success && userResult.contatos.length > 0) {
+                    usuarioCompleto = userResult.contatos.find(u => u.username === usuarioSelecionado.username);
+                }
+            } catch (e) {
+                console.log('⚠️ Não foi possível buscar dados completos do usuário');
+            }
+            
+            const usuarioFinal = usuarioCompleto || usuarioSelecionado;
+            
+            // ✅ CORREÇÃO: Template padrão FORÇADO
+            const templatePadrao = `Olá {nome}! 
+
+    Sua conta WiFi foi criada! 
+
+    👤 *Usuário:* {usuario}
+    🏫 *Escola:* {escola}  
+    👥 *Grupo:* {grupo}
+
+    🔗 *Link de acesso:* {link}
+
+    *Instruções:*
+    1. Acesse o link acima
+    2. Defina sua senha pessoal
+    3. Use as credenciais para conectar no WiFi
+
+    ⚠️ *Este link expira em 30 dias.*`;
+            
+            // ✅ CORREÇÃO: Usar template padrão SEMPRE (ignorar template do backend)
+            const mensagemParaEnviar = templatePadrao;
+            
+            // Enviar via WhatsApp
+            if (canalWhatsApp && usuarioFinal.telefone) {
+                try {
+                    const response = await fetch('/api/notificacoes/enviar-individual', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            username: usuarioFinal.username,
+                            canais: ['whatsapp'],
+                            mensagem: mensagemParaEnviar  // ✅ FORÇAR template padrão
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    console.log('📱 Resultado WhatsApp:', result);
+                    
+                    if (result.success) {
+                        if (result.resultados && result.resultados.length > 0) {
+                            const resultadoWhatsApp = result.resultados.find(r => r.canal === 'whatsapp');
+                            if (resultadoWhatsApp) {
+                                resultados.push(resultadoWhatsApp.sucesso ? 
+                                    '✅ WhatsApp enfileirado com sucesso!' : 
+                                    '❌ Erro WhatsApp: ' + resultadoWhatsApp.mensagem);
+                            }
+                        } else {
+                            resultados.push('✅ WhatsApp processado');
+                        }
+                    } else {
+                        resultados.push('❌ Erro WhatsApp: ' + result.error);
+                    }
+                } catch (error) {
+                    console.error('❌ Erro WhatsApp:', error);
+                    resultados.push('❌ Erro WhatsApp: ' + error.message);
+                }
+            } else if (canalWhatsApp && !usuarioFinal.telefone) {
+                resultados.push('⚠️ WhatsApp não enviado: usuário sem telefone');
+            }
+            
+            // Enviar via Email
+            if (canalEmail && usuarioFinal.email) {
+                try {
+                    const response = await fetch('/api/notificacoes/enviar-individual', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            username: usuarioFinal.username,
+                            canais: ['email'],
+                            mensagem: mensagemParaEnviar  // ✅ FORÇAR template padrão
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    console.log('📧 Resultado Email:', result);
+                    
+                    if (result.success) {
+                        if (result.resultados && result.resultados.length > 0) {
+                            const resultadoEmail = result.resultados.find(r => r.canal === 'email');
+                            if (resultadoEmail) {
+                                resultados.push(resultadoEmail.sucesso ? 
+                                    '✅ Email enfileirado com sucesso!' : 
+                                    '❌ Erro Email: ' + resultadoEmail.mensagem);
+                            }
+                        } else {
+                            resultados.push('✅ Email processado');
+                        }
+                    } else {
+                        resultados.push('❌ Erro Email: ' + result.error);
+                    }
+                } catch (error) {
+                    console.error('❌ Erro Email:', error);
+                    resultados.push('❌ Erro Email: ' + error.message);
+                }
+            } else if (canalEmail && !usuarioFinal.email) {
+                resultados.push('⚠️ Email não enviado: usuário sem email');
+            }
+            
+            // Mostrar resultados
+            const temErros = resultados.some(r => r.includes('❌') || r.includes('⚠️'));
+            mostrarConfirmacao('📤 Resultados do Envio', resultados.join('<br>'), temErros ? 'warning' : 'success');
+            
+            // Fechar modal e atualizar histórico
+            setTimeout(() => {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('modalIndividual'));
+                if (modal) modal.hide();
+                carregarHistorico();
+            }, 2000);
+            
+        } catch (error) {
+            console.error('❌ Erro geral:', error);
+            mostrarConfirmacao('❌ Erro', 'Erro ao enviar notificação: ' + error.message, 'error');
+        } finally {
+            // Restaurar botão
+            enviarBtn.innerHTML = originalText;
+            enviarBtn.disabled = false;
+        }
+    }
+
+    // =============================================================================
+    // MODAL EM MASSA - FUNÇÕES PRINCIPAIS
+    // =============================================================================
+    function abrirModalMassa() {
+        usuariosSelecionados = [];
+        atualizarContadores();
+        carregarFiltrosMassa();
+        
+        const modal = new bootstrap.Modal(document.getElementById('modalMassa'));
+        modal.show();
+    }
+
+    function aplicarSelecaoAutomatica() {
+        if (document.getElementById('selecaoAutomatica').checked) {
+            carregarUsuariosMassa();
+        }
+    }
+
+    async function carregarFiltrosMassa() {
+        try {
+            // Carregar escolas
+            const responseEscolas = await fetch('/api/contatos/escolas');
+            const resultEscolas = await responseEscolas.json();
+            
+            const selectEscola = document.getElementById('filtroEscolaMassa');
+            selectEscola.innerHTML = '<option value="">Todas as escolas</option>';
+            
+            if (resultEscolas.success) {
+                resultEscolas.escolas.forEach(escola => {
+                    const option = document.createElement('option');
+                    option.value = escola;
+                    option.textContent = escola;
+                    selectEscola.appendChild(option);
+                });
+            }
+            
+            // Carregar grupos
+            const responseGrupos = await fetch('/api/contatos/grupos');
+            const resultGrupos = await responseGrupos.json();
+            
+            const selectGrupo = document.getElementById('filtroGrupoMassa');
+            selectGrupo.innerHTML = '<option value="">Todos os grupos</option>';
+            
+            if (resultGrupos.success) {
+                resultGrupos.grupos.forEach(grupo => {
+                    const option = document.createElement('option');
+                    option.value = grupo;
+                    option.textContent = grupo;
+                    selectGrupo.appendChild(option);
+                });
+            }
+            
+        } catch (error) {
+            console.error('Erro ao carregar filtros:', error);
+        }
+    }
+
+    async function carregarUsuariosMassa() {
+        const loading = document.getElementById('loadingMassa');
+        const listaDiv = document.getElementById('listaUsuariosMassa');
+        
+        loading.style.display = 'block';
+        listaDiv.innerHTML = '';
+        
+        try {
+            const escola = document.getElementById('filtroEscolaMassa').value;
+            const grupo = document.getElementById('filtroGrupoMassa').value;
+            const comWhatsApp = document.getElementById('filtroWhatsAppMassa').checked;
+            const comEmail = document.getElementById('filtroEmailMassa').checked;
+            const selecaoAutomatica = document.getElementById('selecaoAutomatica').checked;
+            
+            let url = '/api/contatos/massa?';
+            const params = [];
+            
+            if (escola) params.push(`escola=${encodeURIComponent(escola)}`);
+            if (grupo) params.push(`grupo=${encodeURIComponent(grupo)}`);
+            if (comWhatsApp) params.push('com_whatsapp=true');
+            if (comEmail) params.push('com_email=true');
+            
+            url += params.join('&');
+            
+            const response = await fetch(url);
+            const result = await response.json();
+            
+            if (result.success) {
+                usuariosMassa = result.contatos;
+                exibirUsuariosMassa(usuariosMassa, selecaoAutomatica);
+            } else {
+                listaDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        Erro ao carregar usuários: ${result.error}
+                    </div>
+                `;
+            }
+        } catch (error) {
+            listaDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    Erro: ${error.message}
+                </div>
+            `;
+        } finally {
+            loading.style.display = 'none';
+        }
+    }
+
+    function exibirUsuariosMassa(usuarios, selecaoAutomatica) {
+        const listaDiv = document.getElementById('listaUsuariosMassa');
+        
+        if (usuarios.length === 0) {
+            listaDiv.innerHTML = `
+                <div class="alert alert-info text-center">
+                    <i class="bi bi-people display-4 d-block mb-2"></i>
+                    <h5>Nenhum usuário encontrado</h5>
+                    <p class="text-muted">Nenhum usuário encontrado com os filtros aplicados</p>
+                </div>
+            `;
+            atualizarContadores();
+            return;
+        }
+        
+        let html = `
+            <table class="table table-sm table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 30px;">
+                            <input type="checkbox" id="checkAll" onchange="toggleTodosUsuarios(this.checked)">
+                        </th>
+                        <th>Usuário</th>
+                        <th>Escola</th>
+                        <th>Grupo</th>
+                        <th class="text-center"><i class="bi bi-whatsapp text-success"></i></th>
+                        <th class="text-center"><i class="bi bi-envelope text-primary"></i></th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+        
+        usuarios.forEach((usuario, index) => {
+            const selecionado = selecaoAutomatica ? 
+                (usuario.tem_whatsapp || usuario.tem_email) : 
+                usuariosSelecionados.some(u => u.username === usuario.username);
+            
+            if (selecaoAutomatica && selecionado && !usuariosSelecionados.some(u => u.username === usuario.username)) {
+                usuariosSelecionados.push(usuario);
+            }
+            
+            html += `
+                <tr>
+                    <td>
+                        <input type="checkbox" class="user-checkbox" 
+                               ${selecionado ? 'checked' : ''}
+                               onchange="toggleUsuarioSelecionado(${index}, this.checked)">
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="user-avatar me-2">
+                                ${usuario.nome_completo ? usuario.nome_completo.charAt(0).toUpperCase() : 'U'}
+                            </div>
+                            <div>
+                                <strong>${usuario.nome_completo || usuario.username}</strong>
+                                <br><small class="text-muted">${usuario.username}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td><small>${usuario.escola}</small></td>
+                    <td><small>${usuario.grupo}</small></td>
+                    <td class="text-center">
+                        ${usuario.tem_whatsapp ? 
+                            '<span class="badge bg-success"><i class="bi bi-whatsapp"></i></span>' : 
+                            '<span class="badge bg-secondary"><i class="bi bi-x"></i></span>'}
+                    </td>
+                    <td class="text-center">
+                        ${usuario.tem_email ? 
+                            '<span class="badge bg-primary"><i class="bi bi-envelope"></i></span>' : 
+                            '<span class="badge bg-secondary"><i class="bi bi-x"></i></span>'}
+                    </td>
+                </tr>
+            `;
+        });
+        
+        html += `
+                </tbody>
+            </table>
+        `;
+        
+        listaDiv.innerHTML = html;
+        atualizarContadores();
+    }
+
+    function toggleUsuarioSelecionado(index, selecionado) {
+        const usuario = usuariosMassa[index];
+        
+        if (selecionado) {
+            if (!usuariosSelecionados.some(u => u.username === usuario.username)) {
+                usuariosSelecionados.push(usuario);
+            }
+        } else {
+            usuariosSelecionados = usuariosSelecionados.filter(u => u.username !== usuario.username);
+        }
+        
+        atualizarContadores();
+    }
+
+    function toggleTodosUsuarios(selecionar) {
+        const checkboxes = document.querySelectorAll('.user-checkbox');
+        checkboxes.forEach((checkbox, index) => {
+            checkbox.checked = selecionar;
+            toggleUsuarioSelecionado(index, selecionar);
+        });
+    }
+
+    function selecionarTodos() {
+        usuariosSelecionados = [...usuariosMassa];
+        const checkboxes = document.querySelectorAll('.user-checkbox');
+        checkboxes.forEach(checkbox => checkbox.checked = true);
+        atualizarContadores();
+    }
+
+    function limparSelecao() {
+        usuariosSelecionados = [];
+        const checkboxes = document.querySelectorAll('.user-checkbox');
+        checkboxes.forEach(checkbox => checkbox.checked = false);
+        atualizarContadores();
+    }
+
+    function atualizarContadores() {
+        const total = usuariosMassa.length;
+        const selecionados = usuariosSelecionados.length;
+        const comWhatsApp = usuariosSelecionados.filter(u => u.tem_whatsapp).length;
+        const comEmail = usuariosSelecionados.filter(u => u.tem_email).length;
+        
+        document.getElementById('contadorSelecionados').textContent = `${selecionados} selecionados`;
+        document.getElementById('contadorTotal').textContent = `Total: ${total} usuários`;
+        document.getElementById('contadorWhatsApp').textContent = `WhatsApp: ${comWhatsApp}`;
+        document.getElementById('contadorEmail').textContent = `Email: ${comEmail}`;
+    }
+
+    // =============================================================================
+    // ENVIO EM MASSA - CORRIGIDA COM TEMPLATE PADRÃO
+    // =============================================================================
+    async function iniciarEnvioMassa() {
+        if (usuariosSelecionados.length === 0) {
+            mostrarConfirmacao('❌ Aviso', 'Selecione pelo menos um usuário!', 'error');
+            return;
+        }
+        
+        const canalWhatsApp = document.getElementById('canalWhatsAppMassa').checked;
+        const canalEmail = document.getElementById('canalEmailMassa').checked;
+        const mensagemPersonalizada = document.getElementById('mensagemMassa').value;
+        
+        if (!canalWhatsApp && !canalEmail) {
+            mostrarConfirmacao('❌ Aviso', 'Selecione pelo menos um canal!', 'error');
+            return;
+        }
+        
+        // ✅ CORREÇÃO: Verificar se há usuários com os canais selecionados
+        const usuariosWhatsApp = usuariosSelecionados.filter(u => u.tem_whatsapp && canalWhatsApp);
+        const usuariosEmail = usuariosSelecionados.filter(u => u.tem_email && canalEmail);
+        
+        if (usuariosWhatsApp.length === 0 && usuariosEmail.length === 0) {
+            mostrarConfirmacao('❌ Aviso', 'Nenhum usuário selecionado tem os canais escolhidos!', 'error');
+            return;
+        }
+        
+        // ✅ CORREÇÃO: Template padrão FORÇADO
+        const templatePadrao = `Olá {nome}! 
+
+    Sua conta WiFi foi criada! 
+
+    👤 *Usuário:* {usuario}
+    🏫 *Escola:* {escola}  
+    👥 *Grupo:* {grupo}
+
+    🔗 *Link de acesso:* {link}
+
+    *Instruções:*
+    1. Acesse o link acima
+    2. Defina sua senha pessoal
+    3. Use as credenciais para conectar no WiFi
+
+    ⚠️ *Este link expira em 30 dias.*`;
+        
+        const mensagemParaEnviar = templatePadrao;
+        
+        // Criar modal de progresso
+        const totalUsuarios = usuariosWhatsApp.length + usuariosEmail.length;
+        const modalProgresso = criarModalProgresso(totalUsuarios);
+        
+        try {
+            let resultados = [];
+            let totalSucesso = 0;
+            let totalErros = 0;
+            let progressoAtual = 0;
+            
+            // Enviar WhatsApp em massa
+            if (canalWhatsApp && usuariosWhatsApp.length > 0) {
+                for (let i = 0; i < usuariosWhatsApp.length; i++) {
+                    const usuario = usuariosWhatsApp[i];
+                    progressoAtual++;
+                    
+                    atualizarProgresso(
+                        progressoAtual, 
+                        totalUsuarios, 
+                        `<i class="bi bi-whatsapp text-success me-1"></i>Enviando WhatsApp para: ${usuario.nome_completo}`
+                    );
+                    
+                    try {
+                        const response = await fetch('/api/notificacoes/enviar-individual', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({
+                                username: usuario.username,
+                                canais: ['whatsapp'],
+                                mensagem: mensagemParaEnviar  // ✅ FORÇAR template padrão
+                            })
+                        });
+                        
+                        const result = await response.json();
+                        
+                        if (result.success) {
+                            const resultadoMsg = `✅ ${usuario.nome_completo}: WhatsApp enfileirado`;
+                            resultados.push(resultadoMsg);
+                            totalSucesso++;
+                            atualizarProgresso(progressoAtual, totalUsuarios, `✅ WhatsApp enviado: ${usuario.nome_completo}`, resultadoMsg);
+                        } else {
+                            const resultadoMsg = `❌ ${usuario.nome_completo}: ${result.error}`;
+                            resultados.push(resultadoMsg);
+                            totalErros++;
+                            atualizarProgresso(progressoAtual, totalUsuarios, `❌ Erro WhatsApp: ${usuario.nome_completo}`, resultadoMsg);
+                        }
+                    } catch (error) {
+                        const resultadoMsg = `❌ ${usuario.nome_completo}: ${error.message}`;
+                        resultados.push(resultadoMsg);
+                        totalErros++;
+                        atualizarProgresso(progressoAtual, totalUsuarios, `❌ Erro: ${usuario.nome_completo}`, resultadoMsg);
+                    }
+                    
+                    // Pequena pausa para não sobrecarregar
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+            }
+            
+            // Enviar Email em massa
+            if (canalEmail && usuariosEmail.length > 0) {
+                for (let i = 0; i < usuariosEmail.length; i++) {
+                    const usuario = usuariosEmail[i];
+                    progressoAtual++;
+                    
+                    atualizarProgresso(
+                        progressoAtual, 
+                        totalUsuarios, 
+                        `<i class="bi bi-envelope text-primary me-1"></i>Enviando Email para: ${usuario.nome_completo}`
+                    );
+                    
+                    try {
+                        const response = await fetch('/api/notificacoes/enviar-individual', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({
+                                username: usuario.username,
+                                canais: ['email'],
+                                mensagem: mensagemParaEnviar  // ✅ FORÇAR template padrão
+                            })
+                        });
+                        
+                        const result = await response.json();
+                        
+                        if (result.success) {
+                            const resultadoMsg = `✅ ${usuario.nome_completo}: Email enfileirado`;
+                            resultados.push(resultadoMsg);
+                            totalSucesso++;
+                            atualizarProgresso(progressoAtual, totalUsuarios, `✅ Email enviado: ${usuario.nome_completo}`, resultadoMsg);
+                        } else {
+                            const resultadoMsg = `❌ ${usuario.nome_completo}: ${result.error}`;
+                            resultados.push(resultadoMsg);
+                            totalErros++;
+                            atualizarProgresso(progressoAtual, totalUsuarios, `❌ Erro Email: ${usuario.nome_completo}`, resultadoMsg);
+                        }
+                    } catch (error) {
+                        const resultadoMsg = `❌ ${usuario.nome_completo}: ${error.message}`;
+                        resultados.push(resultadoMsg);
+                        totalErros++;
+                        atualizarProgresso(progressoAtual, totalUsuarios, `❌ Erro: ${usuario.nome_completo}`, resultadoMsg);
+                    }
+                    
+                    // Pequena pausa
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+            }
+            
+            // Finalizar
+            finalizarProgresso(totalSucesso, totalErros);
+            
+            // Fechar modal massa após delay
+            setTimeout(() => {
+                const modalMassa = bootstrap.Modal.getInstance(document.getElementById('modalMassa'));
+                if (modalMassa) modalMassa.hide();
+            }, 3000);
+            
+        } catch (error) {
+            console.error('❌ Erro crítico:', error);
+            mostrarConfirmacao('❌ Erro Crítico', 'Erro no envio em massa: ' + error.message, 'error');
+        }
+    }
+
+    // =============================================================================
+    // FUNÇÕES AUXILIARES
+    // =============================================================================
+    function criarModalProgresso(total) {
+        // Remover modal anterior se existir
+        const modalAnterior = document.getElementById('progressModal');
+        if (modalAnterior) modalAnterior.remove();
+        
+        // Criar modal de progresso
+        const modalHtml = `
+            <div class="modal fade progress-modal" id="progressModal" tabindex="-1" data-bs-backdrop="static">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header bg-primary text-white">
+                            <h5 class="modal-title">
+                                <i class="bi bi-rocket-takeoff me-2"></i>Enviando Notificações em Massa
+                            </h5>
+                        </div>
+                        <div class="modal-body">
+                            <div class="progress mb-3" style="height: 25px;">
+                                <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated" 
+                                     role="progressbar" style="width: 0%">
+                                    <span id="progressPercent">0%</span>
+                                </div>
+                            </div>
+                            <div id="progressText" class="text-center mb-3">
+                                <strong>Preparando envio...</strong> (0/${total})
+                            </div>
+                            <div id="progressDetails" class="alert alert-info small">
+                                <strong><i class="bi bi-info-circle me-1"></i>Detalhes:</strong> Iniciando processo...
+                            </div>
+                            <div id="progressResults" class="mt-3" style="max-height: 200px; overflow-y: auto;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        const modal = new bootstrap.Modal(document.getElementById('progressModal'));
+        modal.show();
+        
+        return modal;
+    }
+
+    function atualizarProgresso(atual, total, detalhes, resultado = null) {
+        const percentual = Math.round((atual / total) * 100);
+        const progressBar = document.getElementById('progressBar');
+        const progressPercent = document.getElementById('progressPercent');
+        const progressText = document.getElementById('progressText');
+        const progressDetails = document.getElementById('progressDetails');
+        const progressResults = document.getElementById('progressResults');
+        
+        progressBar.style.width = percentual + '%';
+        progressPercent.textContent = percentual + '%';
+        progressText.innerHTML = `<strong>Processando...</strong> (${atual}/${total})`;
+        progressDetails.innerHTML = `<strong><i class="bi bi-info-circle me-1"></i>Detalhes:</strong> ${detalhes}`;
+        
+        if (resultado) {
+            const resultadoItem = document.createElement('div');
+            resultadoItem.className = resultado.includes('✅') ? 'text-success' : 'text-danger';
+            resultadoItem.innerHTML = `• ${resultado}`;
+            progressResults.appendChild(resultadoItem);
+            progressResults.scrollTop = progressResults.scrollHeight;
+        }
+    }
+
+    function finalizarProgresso(totalSucesso, totalErros) {
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+        
+        progressBar.classList.remove('progress-bar-animated', 'bg-primary');
+        progressBar.classList.add(totalErros === 0 ? 'bg-success' : 'bg-warning');
+        
+        progressText.innerHTML = `
+            <div class="alert ${totalErros === 0 ? 'alert-success' : 'alert-warning'} mb-0">
+                <strong>${totalErros === 0 ? '✅ Concluído com Sucesso!' : '⚠️ Concluído com Alertas!'}</strong><br>
+                ✅ Sucessos: ${totalSucesso} | ❌ Erros: ${totalErros}
+            </div>
+        `;
+        
+        // Fechar automaticamente após 3 segundos
+        setTimeout(() => {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('progressModal'));
+            if (modal) modal.hide();
+            
+            // Recarregar histórico
+            setTimeout(() => carregarHistorico(), 1000);
+        }, 3000);
+    }
+
+    function mostrarConfirmacao(titulo, mensagem, tipo = 'info') {
+        // Remover modal anterior se existir
+        const modalAnterior = document.getElementById('confirmModal');
+        if (modalAnterior) modalAnterior.remove();
+        
+        const tipos = {
+            'success': 'bg-success text-white',
+            'error': 'bg-danger text-white', 
+            'warning': 'bg-warning text-dark',
+            'info': 'bg-info text-white'
+        };
+        
+        const icones = {
+            'success': 'bi-check-circle',
+            'error': 'bi-exclamation-triangle',
+            'warning': 'bi-exclamation-triangle',
+            'info': 'bi-info-circle'
+        };
+        
+        const modalHtml = `
+            <div class="modal fade" id="confirmModal" tabindex="-1">
+                <div class="modal-dialog modal-sm">
+                    <div class="modal-content">
+                        <div class="modal-header ${tipos[tipo] || 'bg-info text-white'}">
+                            <h5 class="modal-title">
+                                <i class="bi ${icones[tipo]} me-2"></i>${titulo}
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body text-center">
+                            ${mensagem}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        const modal = new bootstrap.Modal(document.getElementById('confirmModal'));
+        modal.show();
+        
+        // Limpar após fechar
+        modal._element.addEventListener('hidden.bs.modal', function() {
+            document.getElementById('confirmModal').remove();
+        });
+    }
+</script>
+{% endblock %}

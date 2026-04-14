@@ -1,0 +1,365 @@
+# -*- coding: utf-8 -*-
+from flask import Blueprint, render_template, request, session, jsonify, redirect, url_for, flash
+from app.utils.auth_decorators import login_required, admin_required
+from app import db
+import subprocess
+import os
+import re
+
+radius_bp = Blueprint('radius', __name__)
+
+# =============================================
+# CONFIGURAÇÃO FREE RADIUS - ROTAS PRINCIPAIS
+# =============================================
+
+@radius_bp.route('/admin/radius')
+@login_required
+@admin_required
+def radius_dashboard():
+    """Dashboard de configuração do FreeRADIUS"""
+    # Coletar informações do serviço
+    service_status = get_radius_service_status()
+    clients_count = count_radius_clients()
+    
+    return render_template('radius_dashboard.html',
+                         service_status=service_status,
+                         clients_count=clients_count)
+
+@radius_bp.route('/admin/radius/clients')
+@login_required
+@admin_required
+def radius_clients():
+    """Gerenciar clients RADIUS"""
+    clients = get_radius_clients()
+    return render_template('radius_clients.html', clients=clients)
+
+@radius_bp.route('/admin/radius/clients/add', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def add_radius_client():
+    """Adicionar novo client RADIUS"""
+    if request.method == 'POST':
+        try:
+            name = request.form.get('name', '').strip()
+            ipaddr = request.form.get('ipaddr', '').strip()
+            secret = request.form.get('secret', '').strip()
+            
+            # Validações
+            if not name or not ipaddr or not secret:
+                flash('Preencha todos os campos obrigatórios.', 'error')
+                return redirect(url_for('radius.add_radius_client'))
+            
+            # Validar formato IP/CIDR
+            if not validate_ip_cidr(ipaddr):
+                flash('Formato de IP/CIDR inválido. Use: 192.168.1.1 ou 192.168.1.0/24', 'error')
+                return redirect(url_for('radius.add_radius_client'))
+            
+            # Verificar se client já existe
+            existing_clients = get_radius_clients()
+            if any(client['name'] == name for client in existing_clients):
+                flash(f'Client "{name}" já existe.', 'error')
+                return redirect(url_for('radius.add_radius_client'))
+            
+            # Adicionar client
+            result = add_radius_client_config(name, ipaddr, secret)
+            
+            if result['success']:
+                flash(f'Client RADIUS "{name}" adicionado com sucesso!', 'success')
+                # Reiniciar serviço para aplicar mudanças
+                restart_radius_service()
+                return redirect(url_for('radius.radius_clients'))
+            else:
+                flash(f'Erro ao adicionar client: {result["message"]}', 'error')
+                return redirect(url_for('radius.add_radius_client'))
+            
+        except Exception as e:
+            flash(f'Erro ao processar formulário: {str(e)}', 'error')
+            return redirect(url_for('radius.add_radius_client'))
+    
+    return render_template('radius_client_form.html', client=None)
+
+@radius_bp.route('/admin/radius/clients/delete/<client_name>', methods=['POST'])
+@login_required
+@admin_required
+def delete_radius_client(client_name):
+    """Excluir client RADIUS"""
+    try:
+        result = delete_radius_client_config(client_name)
+        
+        if result['success']:
+            # Reiniciar serviço para aplicar mudanças
+            restart_radius_service()
+            return jsonify({
+                'success': True,
+                'message': f'Client "{client_name}" excluído com sucesso!'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': f'Erro ao excluir client: {result["message"]}'
+            })
+            
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Erro: {str(e)}'
+        })
+
+@radius_bp.route('/admin/radius/test')
+@login_required
+@admin_required
+def radius_test():
+    """Página de testes RADIUS"""
+    return render_template('radius_test.html')
+
+@radius_bp.route('/admin/radius/test-connection', methods=['POST'])
+@login_required
+@admin_required
+def test_radius_connection():
+    """Testar conectividade RADIUS"""
+    try:
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '').strip()
+        
+        if not username or not password:
+            return jsonify({
+                'success': False,
+                'message': 'Forneça username e password para teste'
+            })
+        
+        # Testar autenticação RADIUS
+        result = test_radius_auth(username, password)
+        
+        return jsonify(result)
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Erro no teste: {str(e)}'
+        })
+
+@radius_bp.route('/admin/radius/service/restart', methods=['POST'])
+@login_required
+@admin_required
+def restart_radius_service_route():
+    """Reiniciar serviço FreeRADIUS"""
+    try:
+        result = restart_radius_service()
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Erro ao reiniciar serviço: {str(e)}'
+        })
+
+@radius_bp.route('/admin/radius/service/status')
+@login_required
+@admin_required
+def radius_service_status():
+    """Status do serviço FreeRADIUS"""
+    try:
+        status = get_radius_service_status()
+        return jsonify(status)
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Erro ao obter status: {str(e)}'
+        })
+
+# =============================================
+# FUNÇÕES AUXILIARES - FREE RADIUS
+# =============================================
+
+def get_radius_service_status():
+    """Obter status do serviço FreeRADIUS"""
+    try:
+        result = subprocess.run(
+            ['systemctl', 'is-active', 'freeradius'],
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+        
+        is_active = result.stdout.strip() == 'active'
+        
+        # Obter mais detalhes
+        status_result = subprocess.run(
+            ['systemctl', 'status', 'freeradius'],
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+        
+        return {
+            'success': True,
+            'active': is_active,
+            'status': result.stdout.strip(),
+            'details': status_result.stdout
+        }
+        
+    except subprocess.TimeoutExpired:
+        return {
+            'success': False,
+            'active': False,
+            'status': 'timeout',
+            'details': 'Timeout ao verificar status'
+        }
+    except Exception as e:
+        return {
+            'success': False,
+            'active': False,
+            'status': 'error',
+            'details': str(e)
+        }
+
+def get_radius_clients():
+    """Ler clients do arquivo clients.conf"""
+    clients = []
+    clients_file = '/etc/freeradius/3.0/clients.conf'
+    
+    try:
+        with open(clients_file, 'r') as f:
+            content = f.read()
+        
+        # Encontrar definições de clients
+        client_blocks = re.findall(r'client\s+(\S+)\s*\{(.*?)\n\}', content, re.DOTALL)
+        
+        for name, block in client_blocks:
+            client_info = {'name': name}
+            
+            # Extrair IP
+            ip_match = re.search(r'ipaddr\s*=\s*([^\n]+)', block)
+            if ip_match:
+                client_info['ipaddr'] = ip_match.group(1).strip()
+            
+            # Extrair secret
+            secret_match = re.search(r'secret\s*=\s*([^\n]+)', block)
+            if secret_match:
+                client_info['secret'] = secret_match.group(1).strip()
+            
+            clients.append(client_info)
+            
+    except Exception as e:
+        print(f"Erro ao ler clients.conf: {e}")
+    
+    return clients
+
+def count_radius_clients():
+    """Contar número de clients RADIUS"""
+    clients = get_radius_clients()
+    return len(clients)
+
+def validate_ip_cidr(ipaddr):
+    """Validar formato IP/CIDR"""
+    ip_cidr_pattern = r'^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$'
+    return re.match(ip_cidr_pattern, ipaddr) is not None
+
+def add_radius_client_config(name, ipaddr, secret):
+    """Adicionar client ao clients.conf"""
+    try:
+        clients_file = '/etc/freeradius/3.0/clients.conf'
+        
+        # Configuração do novo client
+        new_client = f'''
+client {name} {{
+    ipaddr = {ipaddr}
+    secret = {secret}
+    require_message_authenticator = no
+    nastype = other
+}}
+'''
+        # Adicionar ao final do arquivo
+        with open(clients_file, 'a') as f:
+            f.write(new_client)
+        
+        return {'success': True, 'message': 'Client adicionado com sucesso'}
+        
+    except Exception as e:
+        return {'success': False, 'message': f'Erro ao adicionar client: {str(e)}'}
+
+def delete_radius_client_config(client_name):
+    """Remover client do clients.conf"""
+    try:
+        clients_file = '/etc/freeradius/3.0/clients.conf'
+        
+        with open(clients_file, 'r') as f:
+            content = f.read()
+        
+        # Remover bloco do client
+        pattern = rf'client\s+{re.escape(client_name)}\s*\{{.*?\n\}}'
+        new_content = re.sub(pattern, '', content, flags=re.DOTALL)
+        
+        # Remover linhas vazias extras
+        new_content = re.sub(r'\n\s*\n', '\n\n', new_content)
+        
+        with open(clients_file, 'w') as f:
+            f.write(new_content)
+        
+        return {'success': True, 'message': 'Client removido com sucesso'}
+        
+    except Exception as e:
+        return {'success': False, 'message': f'Erro ao remover client: {str(e)}'}
+
+def restart_radius_service():
+    """Reiniciar serviço FreeRADIUS"""
+    try:
+        result = subprocess.run(
+            ['sudo', 'systemctl', 'restart', 'freeradius'],
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        
+        if result.returncode == 0:
+            return {
+                'success': True,
+                'message': 'Serviço FreeRADIUS reiniciado com sucesso!'
+            }
+        else:
+            return {
+                'success': False,
+                'message': f'Erro ao reiniciar: {result.stderr}'
+            }
+            
+    except subprocess.TimeoutExpired:
+        return {
+            'success': False,
+            'message': 'Timeout ao reiniciar serviço'
+        }
+    except Exception as e:
+        return {
+            'success': False,
+            'message': f'Erro: {str(e)}'
+        }
+
+def test_radius_auth(username, password):
+    """Testar autenticação RADIUS"""
+    try:
+        # Usar radtest para testar autenticação
+        result = subprocess.run([
+            'radtest', username, password, 'localhost', '0', 'testing123'
+        ], capture_output=True, text=True, timeout=10)
+        
+        if 'Received Access-Accept' in result.stdout:
+            return {
+                'success': True,
+                'message': '✅ Autenticação bem-sucedida!',
+                'details': result.stdout
+            }
+        else:
+            return {
+                'success': False,
+                'message': '❌ Autenticação falhou',
+                'details': result.stdout + result.stderr
+            }
+            
+    except subprocess.TimeoutExpired:
+        return {
+            'success': False,
+            'message': '❌ Timeout no teste de autenticação'
+        }
+    except Exception as e:
+        return {
+            'success': False,
+            'message': f'❌ Erro no teste: {str(e)}'
+        }

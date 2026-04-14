@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Testes RADIUS - Wireless Manager{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Testes RADIUS</h1>
+        <a href="{{ url_for('radius.radius_dashboard') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Voltar
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Teste de Autenticação</h6>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="test-username">Username</label>
+                        <input type="text" class="form-control" id="test-username" 
+                               value="joao.silva" placeholder="Nome de usuário para teste">
+                    </div>
+                    <div class="form-group">
+                        <label for="test-password">Password</label>
+                        <input type="password" class="form-control" id="test-password" 
+                               value="trocar123" placeholder="Senha para teste">
+                    </div>
+                    <button id="test-auth-btn" class="btn btn-primary">
+                        <i class="fas fa-vial"></i> Testar Autenticação
+                    </button>
+                    
+                    <div id="auth-test-result" class="mt-3" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-info">Status do Serviço</h6>
+                </div>
+                <div class="card-body">
+                    <button id="refresh-service-status" class="btn btn-info">
+                        <i class="fas fa-sync-alt"></i> Atualizar Status
+                    </button>
+                    <div id="service-status-result" class="mt-3"></div>
+                </div>
+            </div>
+
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-warning">Gerenciar Serviço</h6>
+                </div>
+                <div class="card-body">
+                    <button id="restart-service-btn" class="btn btn-warning">
+                        <i class="fas fa-redo-alt"></i> Reiniciar FreeRADIUS
+                    </button>
+                    <div id="restart-result" class="mt-3" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+// FORÇAR execução - não depende de blocks do Flask
+console.log("✅ radius_test.js INICIADO!");
+
+// Usar setTimeout para garantir que DOM está pronto
+setTimeout(function() {
+    console.log("✅ Executando event handlers...");
+    
+    // Teste de autenticação
+    $('#test-auth-btn').off('click').on('click', function() {
+        console.log("✅ Botão de auth clicado!");
+        
+        var username = $('#test-username').val();
+        var password = $('#test-password').val();
+        
+        $.post("{{ url_for('radius.test_radius_connection') }}", {
+            username: username,
+            password: password
+        }).done(function(data) {
+            console.log("✅ Resposta auth:", data);
+            var html = '<div class="alert ' + (data.success ? 'alert-success' : 'alert-danger') + '">';
+            html += '<strong>' + data.message + '</strong>';
+            if (data.details) {
+                html += '<pre class="mt-2"><small>' + data.details + '</small></pre>';
+            }
+            html += '</div>';
+            $('#auth-test-result').html(html).show();
+        }).fail(function(xhr, status, error) {
+            console.log("❌ Erro auth:", error);
+            $('#auth-test-result').html(
+                '<div class="alert alert-danger"><strong>Erro: ' + error + '</strong></div>'
+            ).show();
+        });
+    });
+
+    // Status do serviço
+    $('#refresh-service-status').off('click').on('click', function() {
+        console.log("✅ Botão status clicado!");
+        
+        $.get("{{ url_for('radius.radius_service_status') }}").done(function(data) {
+            console.log("✅ Resposta status:", data);
+            var html = '<div class="alert ' + (data.success ? 'alert-success' : 'alert-danger') + '">';
+            html += '<h5>Status: ' + (data.active ? 'ATIVO' : 'INATIVO') + '</h5>';
+            if (data.details) {
+                html += '<pre><small>' + data.details + '</small></pre>';
+            }
+            html += '</div>';
+            $('#service-status-result').html(html);
+        }).fail(function(xhr, status, error) {
+            console.log("❌ Erro status:", error);
+            $('#service-status-result').html(
+                '<div class="alert alert-danger"><strong>Erro: ' + error + '</strong></div>'
+            );
+        });
+    });
+
+    // Reiniciar serviço
+    $('#restart-service-btn').off('click').on('click', function() {
+        console.log("✅ Botão restart clicado!");
+        
+        if (confirm('Reiniciar FreeRADIUS?')) {
+            $.post("{{ url_for('radius.restart_radius_service_route') }}").done(function(data) {
+                console.log("✅ Resposta restart:", data);
+                var html = '<div class="alert ' + (data.success ? 'alert-success' : 'alert-danger') + '">';
+                html += '<strong>' + data.message + '</strong>';
+                html += '</div>';
+                $('#restart-result').html(html).show();
+            }).fail(function(xhr, status, error) {
+                console.log("❌ Erro restart:", error);
+                $('#restart-result').html(
+                    '<div class="alert alert-danger"><strong>Erro: ' + error + '</strong></div>'
+                ).show();
+            });
+        }
+    });
+    
+    console.log("✅ Event handlers configurados!");
+}, 100);
+
+</script>
+
+</div>
+{% endblock %}

@@ -1,0 +1,517 @@
+{% extends "base.html" %}
+
+{% block title %}Gestão de Tokens - Wireless Manager{% endblock %}
+
+{% block page_title %}🎫 Gestão de Tokens{% endblock %}
+
+{% block extra_css %}
+<style>
+    .token-code { 
+        font-family: 'Courier New', monospace; 
+        font-size: 0.85em;
+        background: #f8f9fa;
+        padding: 2px 6px;
+        border-radius: 4px;
+        border: 1px solid #e9ecef;
+    }
+    .table-actions { white-space: nowrap; }
+    .search-box { max-width: 300px; }
+    
+    /* Status badges personalizados */
+    .status-valid { background: linear-gradient(135deg, #10b981, #059669); }
+    .status-used { background: linear-gradient(135deg, #6b7280, #4b5563); }
+    .status-expired { background: linear-gradient(135deg, #ef4444, #dc2626); }
+    .status-warning { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    
+    /* Highlight para tokens que expiram em breve */
+    .expiring-soon {
+        background: linear-gradient(135deg, #fffbeb, #fef3c7) !important;
+        border-left: 4px solid #f59e0b;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Card de Filtros e Estatísticas -->
+        <div class="card mb-4">
+            <div class="card-header bg-transparent">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-funnel me-2"></i>Filtros e Estatísticas
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">🔍 Buscar Tokens</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="searchInput" 
+                                       placeholder="Buscar por usuário, token...">
+                                <button class="btn btn-outline-primary" type="button" onclick="filtrarTokens()">
+                                    <i class="bi bi-search me-1"></i>Buscar
+                                </button>
+                                <button class="btn btn-outline-secondary" type="button" onclick="limparBusca()">
+                                    <i class="bi bi-x-circle me-1"></i>Limpar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">⚡ Ações Rápidas</label>
+                            <div class="btn-group w-100">
+                                <button class="btn btn-outline-warning btn-sm" onclick="limparTokensExpirados()">
+                                    <i class="bi bi-trash me-1"></i>Limpar Expirados
+                                </button>
+                                <button class="btn btn-outline-success btn-sm" onclick="mostrarApenasAtivos()">
+                                    <i class="bi bi-check-circle me-1"></i>Apenas Válidos
+                                </button>
+                                <button class="btn btn-outline-info btn-sm" onclick="mostrarTodos()">
+                                    <i class="bi bi-list-ul me-1"></i>Mostrar Todos
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Estatísticas -->
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body py-2">
+                                <h4 id="totalTokens">{{ tokens|length }}</h4>
+                                <small>Total de Tokens</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body py-2">
+                                <h4 id="ativosCount">0</h4>
+                                <small>Válidos</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-secondary text-white">
+                            <div class="card-body py-2">
+                                <h4 id="usadosCount">0</h4>
+                                <small>Usados</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-danger text-white">
+                            <div class="card-body py-2">
+                                <h4 id="expiradosCount">0</h4>
+                                <small>Expirados</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabela de Tokens -->
+        <div class="card">
+            <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-key me-2"></i>Todos os Tokens
+                </h5>
+                <div>
+                    <span class="badge bg-primary" id="totalTokensBadge">{{ tokens|length }} tokens</span>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if tokens %}
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="tokensTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Usuário</th>
+                                    <th>Token</th>
+                                    <th>Status</th>
+                                    <th>Criado em</th>
+                                    <th>Expira em</th>
+                                    <th>Criado por</th>
+                                    <th>Usado em</th>
+                                    <th class="text-center">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tokensTableBody">
+                                {% for token in tokens %}
+                                <tr class="token-row 
+                                    {{ 'expiring-soon' if token.expires_soon else '' }}
+                                    {{ 'table-success' if token.status == 'Válido' else 'table-secondary' if token.status == 'Usado' else 'table-danger' }}"
+                                    data-username="{{ token.username }}"
+                                    data-token="{{ token.token }}"
+                                    data-status="{{ token.status }}"
+                                    data-used="{{ token.used }}"
+                                    data-token-id="{{ token.id }}">
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="user-avatar me-2">
+                                                {{ token.username[0]|upper }}
+                                            </div>
+                                            <div>
+                                                <strong>{{ token.username }}</strong>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <code class="token-code">{{ token.token[:8] }}...</code>
+                                        <button class="btn btn-sm btn-outline-secondary ms-1" 
+                                                onclick="copiarToken('{{ token.token }}')" 
+                                                title="Copiar token completo">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <span class="badge 
+                                            {% if token.status == 'Válido' %}status-valid
+                                            {% elif token.status == 'Usado' %}status-used
+                                            {% else %}status-expired{% endif %}">
+                                            {% if token.status == 'Válido' %}
+                                                <i class="bi bi-check-circle me-1"></i>
+                                            {% elif token.status == 'Usado' %}
+                                                <i class="bi bi-check-circle-fill me-1"></i>
+                                            {% else %}
+                                                <i class="bi bi-x-circle me-1"></i>
+                                            {% endif %}
+                                            {{ token.status }}
+                                            {% if token.expires_soon and token.status == 'Válido' %}
+                                                <i class="bi bi-clock ms-1"></i>
+                                            {% endif %}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {{ token.created_at.split(' ')[0] if token.created_at else 'N/A' }}
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {{ token.expires_at.split(' ')[0] if token.expires_at else 'N/A' }}
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <small>{{ token.created_by or 'Sistema' }}</small>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {{ token.used_at.split(' ')[0] if token.used_at else 'Não usado' }}
+                                        </small>
+                                    </td>
+                                    <td class="table-actions text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            {% if token.status == 'Válido' %}
+                                            <button class="btn btn-primary" 
+                                                    onclick="gerarQRCodeParaToken('{{ token.username }}', '{{ token.token }}')"
+                                                    title="Gerar QR Code">
+                                                <i class="bi bi-qr-code"></i>
+                                            </button>
+                                            {% endif %}
+                                            <button class="btn btn-danger" 
+                                                    onclick="excluirTokenIndividual('{{ token.id }}', '{{ token.username }}', '{{ token.status }}')"
+                                                    title="Excluir token">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-key display-1 text-muted d-block mb-3"></i>
+                        <h5 class="text-muted">Nenhum token encontrado</h5>
+                        <p class="text-muted">Os tokens gerados aparecerão aqui</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para QR Code -->
+<div class="modal fade" id="qrCodeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="bi bi-qr-code me-2"></i>QR Code de Acesso
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <p><strong><i class="bi bi-person me-1"></i>Usuário:</strong> <span id="modalUsername"></span></p>
+                <div id="qrCodeContainer" class="my-3"></div>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="modalTokenLink" readonly>
+                    <button class="btn btn-outline-secondary" type="button" onclick="copiarLinkModal()">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle me-1"></i>Fechar
+                </button>
+                <button class="btn btn-primary" onclick="downloadQRCodeModal()">
+                    <i class="bi bi-download me-1"></i>Salvar QR Code
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // =============================================================================
+    // VARIÁVEIS GLOBAIS E INICIALIZAÇÃO
+    // =============================================================================
+    let tokensData = {{ tokens | tojson }};
+    let currentQRCodeData = null;
+    let currentUsername = null;
+
+    // Inicializar contadores
+    document.addEventListener('DOMContentLoaded', function() {
+        atualizarContadores();
+    });
+
+    // =============================================================================
+    // FUNÇÕES DE CONTADORES E ESTATÍSTICAS
+    // =============================================================================
+
+    function atualizarContadores() {
+        const ativos = tokensData.filter(t => t.status === 'Válido').length;
+        const usados = tokensData.filter(t => t.status === 'Usado').length;
+        const expirados = tokensData.filter(t => t.status === 'Expirado').length;
+        
+        document.getElementById('ativosCount').textContent = ativos;
+        document.getElementById('usadosCount').textContent = usados;
+        document.getElementById('expiradosCount').textContent = expirados;
+    }
+
+    // =============================================================================
+    // FUNÇÕES DE FILTRO E BUSCA
+    // =============================================================================
+
+    function filtrarTokens() {
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        const rows = document.querySelectorAll('.token-row');
+        
+        rows.forEach(row => {
+            const username = row.getAttribute('data-username').toLowerCase();
+            const token = row.getAttribute('data-token').toLowerCase();
+            const shouldShow = username.includes(searchTerm) || token.includes(searchTerm);
+            row.style.display = shouldShow ? '' : 'none';
+        });
+    }
+
+    function limparBusca() {
+        document.getElementById('searchInput').value = '';
+        const rows = document.querySelectorAll('.token-row');
+        rows.forEach(row => row.style.display = '');
+    }
+
+    function mostrarApenasAtivos() {
+        const rows = document.querySelectorAll('.token-row');
+        rows.forEach(row => {
+            const status = row.getAttribute('data-status');
+            row.style.display = status === 'Válido' ? '' : 'none';
+        });
+    }
+
+    function mostrarTodos() {
+        const rows = document.querySelectorAll('.token-row');
+        rows.forEach(row => row.style.display = '');
+    }
+
+    // =============================================================================
+    // FUNÇÕES DE GESTÃO DE TOKENS
+    // =============================================================================
+
+    async function limparTokensExpirados() {
+        if (!confirm('Tem certeza que deseja remover todos os tokens expirados e usados? Esta ação não pode ser desfeita.')) {
+            return;
+        }
+
+        try {
+            const response = await fetch('/limpar-tokens-expirados', {
+                method: 'POST'
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                showToast('✅ ' + result.message, 'success');
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                showToast('❌ ' + result.message, 'error');
+            }
+        } catch (error) {
+            showToast('❌ Erro ao limpar tokens: ' + error.message, 'error');
+        }
+    }
+
+    async function excluirTokenIndividual(tokenId, username, status) {
+        const message = status === 'Válido' 
+            ? `ATENÇÃO: Este token está VÁLIDO! Tem certeza que deseja excluir o token do usuário "${username}"?`
+            : `Tem certeza que deseja excluir o token do usuário "${username}"?`;
+        
+        if (!confirm(message)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/excluir-token/${tokenId}`, {
+                method: 'POST'
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                showToast('✅ ' + result.message, 'success');
+                // Remover a linha da tabela
+                const row = document.querySelector(`[data-token-id="${tokenId}"]`);
+                if (row) {
+                    row.remove();
+                }
+                // Atualizar contadores
+                atualizarContadores();
+            } else {
+                showToast('❌ ' + result.message, 'error');
+            }
+        } catch (error) {
+            showToast('❌ Erro ao excluir token: ' + error.message, 'error');
+        }
+    }
+
+    // =============================================================================
+    // FUNÇÕES DE UTILITÁRIOS
+    // =============================================================================
+
+    function copiarToken(token) {
+        navigator.clipboard.writeText(token).then(() => {
+            showToast('✅ Token copiado para a área de transferência!', 'success');
+        }).catch(err => {
+            showToast('❌ Erro ao copiar token', 'error');
+        });
+    }
+
+    // =============================================================================
+    // FUNÇÕES DE QR CODE
+    // =============================================================================
+
+    async function gerarQRCodeParaToken(username, token) {
+        try {
+            currentUsername = username;
+            const link = `${window.location.origin}/trocar-senha?token=${token}`;
+            
+            // Gerar QR Code
+            const qrResponse = await fetch(`/gerar-qrcode-base64?link=${encodeURIComponent(link)}`);
+            const qrResult = await qrResponse.json();
+            
+            if (qrResult.success) {
+                currentQRCodeData = {
+                    qr_code: qrResult.qr_code,
+                    link: link,
+                    token: token
+                };
+                
+                mostrarModalQRCode(username, qrResult.qr_code, link);
+            } else {
+                showToast('❌ Erro ao gerar QR Code', 'error');
+            }
+        } catch (error) {
+            showToast('❌ Erro: ' + error.message, 'error');
+        }
+    }
+
+    function mostrarModalQRCode(username, qrCodeBase64, link) {
+        document.getElementById('modalUsername').textContent = username;
+        document.getElementById('modalTokenLink').value = link;
+        
+        const qrContainer = document.getElementById('qrCodeContainer');
+        qrContainer.innerHTML = `<img src="${qrCodeBase64}" alt="QR Code" class="img-fluid" style="max-width: 250px;">`;
+        
+        const modal = new bootstrap.Modal(document.getElementById('qrCodeModal'));
+        modal.show();
+    }
+
+    function copiarLinkModal() {
+        const linkInput = document.getElementById('modalTokenLink');
+        navigator.clipboard.writeText(linkInput.value).then(() => {
+            showToast('✅ Link copiado para a área de transferência!', 'success');
+        });
+    }
+
+    async function downloadQRCodeModal() {
+        if (!currentUsername || !currentQRCodeData) return;
+        
+        try {
+            const response = await fetch(`/download-qrcode/${encodeURIComponent(currentUsername)}`);
+            
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = `qrcode_${currentUsername}.png`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                showToast('✅ QR Code baixado com sucesso!', 'success');
+            } else {
+                const error = await response.json();
+                showToast('❌ ' + error.message, 'error');
+            }
+        } catch (error) {
+            showToast('❌ Erro ao baixar QR Code: ' + error.message, 'error');
+        }
+    }
+
+    // =============================================================================
+    // FUNÇÕES DE NOTIFICAÇÃO
+    // =============================================================================
+
+    function showToast(message, type = 'info') {
+        // Remover toast anterior se existir
+        const toastAnterior = document.querySelector('.toast');
+        if (toastAnterior) {
+            toastAnterior.remove();
+        }
+        
+        const bgColor = type === 'success' ? 'bg-success' : 'bg-danger';
+        
+        // Criar novo toast
+        const toastHtml = `
+            <div class="toast align-items-center text-white ${bgColor} border-0 position-fixed bottom-0 end-0 m-3" role="alert">
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <i class="bi ${type === 'success' ? 'bi-check-circle' : 'bi-exclamation-triangle'} me-2"></i>
+                        ${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            </div>
+        `;
+        
+        document.body.insertAdjacentHTML('beforeend', toastHtml);
+        
+        // Mostrar toast
+        const toastElement = document.querySelector('.toast:last-child');
+        const toast = new bootstrap.Toast(toastElement, { delay: 3000 });
+        toast.show();
+    }
+</script>
+{% endblock %}

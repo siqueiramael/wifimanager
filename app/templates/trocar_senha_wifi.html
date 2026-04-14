@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Trocar Senha WiFi</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .password-card { 
+            background: white; 
+            border-radius: 15px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 450px;
+        }
+        .school-header {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: white;
+            border-radius: 15px 15px 0 0;
+            padding: 1.5rem;
+            text-align: center;
+        }
+        .password-strength {
+            height: 4px;
+            border-radius: 2px;
+            margin-top: 5px;
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="password-card">
+            <!-- Cabeçalho -->
+            <div class="school-header">
+                <h4 class="mb-1">
+                    <i class="bi bi-wifi me-2"></i>Rede WiFi Educacional
+                </h4>
+                <p class="mb-0 opacity-75">Troque sua senha de acesso</p>
+            </div>
+
+            <!-- Conteúdo -->
+            <div class="card-body p-4">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show">
+                                <i class="bi bi-{{ 'exclamation-triangle' if category == 'error' else 'check-circle' }} me-2"></i>
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <div class="text-center mb-4">
+                    <div style="font-size: 3rem; color: #2563eb;">🔐</div>
+                    <h5 class="mt-2">Trocar Senha WiFi</h5>
+                    <p class="text-muted">Digite seus dados para definir uma nova senha</p>
+                </div>
+
+                <form method="POST" id="passwordForm">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">
+                            <i class="bi bi-person me-1"></i>Nome de Usuário
+                        </label>
+                        <input type="text" class="form-control" id="username" name="username" 
+                               value="{{ username if username }}" 
+                               placeholder="Digite seu username" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="senha_atual" class="form-label">
+                            <i class="bi bi-key me-1"></i>Senha Atual
+                        </label>
+                        <input type="password" class="form-control" id="senha_atual" name="senha_atual" 
+                               placeholder="Digite a senha atual" required>
+                        <div class="form-text">
+                            Senha inicial: <code>trocar123</code> (se nunca alterou)
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="nova_senha" class="form-label">
+                            <i class="bi bi-shield-lock me-1"></i>Nova Senha
+                        </label>
+                        <input type="password" class="form-control" id="nova_senha" name="nova_senha" 
+                               placeholder="Mínimo 6 caracteres" minlength="6" required>
+                        <div class="password-strength" id="passwordStrength"></div>
+                        <div class="form-text" id="passwordFeedback"></div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="confirmar_senha" class="form-label">
+                            <i class="bi bi-shield-check me-1"></i>Confirmar Nova Senha
+                        </label>
+                        <input type="password" class="form-control" id="confirmar_senha" name="confirmar_senha" 
+                               placeholder="Repita a nova senha" required>
+                        <div class="form-text" id="confirmFeedback"></div>
+                    </div>
+
+                    <button type="button" class="btn btn-primary" id="confirmChangePasswordWifiUsers">
+                        <i class="bi bi-check-lg me-1"></i>Alterar Senha
+                    </button>
+
+                    <div class="text-center mt-3">
+                        <small class="text-muted">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Após alterar, use a nova senha para conectar no WiFi
+                        </small>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Validação de força da senha
+        document.getElementById('nova_senha').addEventListener('input', function(e) {
+            const password = e.target.value;
+            const strengthBar = document.getElementById('passwordStrength');
+            const feedback = document.getElementById('passwordFeedback');
+            
+            let strength = 0;
+            let feedbackText = '';
+            let color = '#dc3545'; // Vermelho
+            
+            if (password.length >= 6) strength += 1;
+            if (password.length >= 8) strength += 1;
+            if (/[A-Z]/.test(password)) strength += 1;
+            if (/[0-9]/.test(password)) strength += 1;
+            if (/[^A-Za-z0-9]/.test(password)) strength += 1;
+            
+            switch(strength) {
+                case 0:
+                case 1:
+                    feedbackText = 'Senha fraca';
+                    color = '#dc3545';
+                    break;
+                case 2:
+                case 3:
+                    feedbackText = 'Senha média';
+                    color = '#ffc107';
+                    break;
+                case 4:
+                case 5:
+                    feedbackText = 'Senha forte';
+                    color = '#198754';
+                    break;
+            }
+            
+            strengthBar.style.width = (strength * 20) + '%';
+            strengthBar.style.backgroundColor = color;
+            feedback.textContent = feedbackText;
+            feedback.style.color = color;
+        });
+        
+        // Validação de confirmação de senha
+        document.getElementById('confirmar_senha').addEventListener('input', function(e) {
+            const confirmPassword = e.target.value;
+            const password = document.getElementById('nova_senha').value;
+            const feedback = document.getElementById('confirmFeedback');
+            
+            if (confirmPassword && password !== confirmPassword) {
+                feedback.textContent = '❌ As senhas não coincidem';
+                feedback.style.color = '#dc3545';
+            } else if (confirmPassword && password === confirmPassword) {
+                feedback.textContent = '✅ Senhas coincidem';
+                feedback.style.color = '#198754';
+            } else {
+                feedback.textContent = '';
+            }
+        });
+        
+        // Validação do formulário
+        document.getElementById('passwordForm').addEventListener('submit', function(e) {
+            const password = document.getElementById('nova_senha').value;
+            const confirmPassword = document.getElementById('confirmar_senha').value;
+            
+            if (password !== confirmPassword) {
+                e.preventDefault();
+                alert('❌ As senhas não coincidem!');
+                return false;
+            }
+            
+            if (password.length < 6) {
+                e.preventDefault();
+                alert('❌ A senha deve ter pelo menos 6 caracteres!');
+                return false;
+            }
+            
+            // Mostrar loading
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.innerHTML = '<i class="bi bi-arrow-repeat spinner-border spinner-border-sm me-1"></i> Alterando...';
+            submitBtn.disabled = true;
+        });
+        // Event listener para o botão de alterar senha - CORREÇÃO DO BUG
+        document.getElementById('confirmChangePasswordWifiUsers').addEventListener('click', function() {
+            console.log('🔄 Botão alterar senha clicado');
+            
+            const username = document.getElementById('username').value;
+            const senhaAtual = document.getElementById('senha_atual').value;
+            const novaSenha = document.getElementById('nova_senha').value;
+            const confirmarSenha = document.getElementById('confirmar_senha').value;
+            
+            // Validações
+            if (!username || !senhaAtual || !novaSenha || !confirmarSenha) {
+                alert('❌ Preencha todos os campos.');
+                return;
+            }
+            
+            if (novaSenha !== confirmarSenha) {
+                alert('❌ As senhas não coincidem.');
+                return;
+            }
+            
+            if (novaSenha.length < 6) {
+                alert('❌ A senha deve ter pelo menos 6 caracteres.');
+                return;
+            }
+            
+            // Mostrar loading
+            const btn = this;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="bi bi-arrow-repeat spinner-border spinner-border-sm me-1"></i> Alterando...';
+            btn.disabled = true;
+            
+            // Submeter o formulário
+            document.getElementById('passwordForm').submit();
+        });
+    </script>
+</body>
+</html>

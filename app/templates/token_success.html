@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Senha Definida com Sucesso</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); min-height: 100vh; }
+        .success-card { background: white; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center align-items-center min-vh-100">
+            <div class="col-md-6">
+                <div class="card success-card">
+                    <div class="card-body text-center p-5">
+                        <div style="font-size: 4rem;">✅</div>
+                        <h2 class="mt-3 mb-3">Senha Definida com Sucesso!</h2>
+                        
+                        <div class="alert alert-success">
+                            <strong>Usuário:</strong> {{ username }}<br>
+                            <strong>Status:</strong> ✅ Ativo para acesso WiFi
+                        </div>
+                        
+                        <div class="mb-4">
+                            <h5>📶 Como conectar:</h5>
+                            <ol class="text-start">
+                                <li>Procure pela rede WiFi da escola</li>
+                                <li>Use seu <strong>usuário</strong>: {{ username }}</li>
+                                <li>Use a <strong>senha</strong> que você acabou de definir</li>
+                            </ol>
+                        </div>
+                        
+                        <div class="alert alert-warning">
+                            <small>
+                                <strong>⚠️ Importante:</strong> Anote sua senha em local seguro! 
+                                Caso esqueça, será necessário solicitar um novo link de acesso.
+                            </small>
+                        </div>
+                        
+                        <a href="{{ url_for('wifi.trocar_senha_wifi') }}" class="btn btn-outline-primary">
+                            🔐 Página de Troca de Senha
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

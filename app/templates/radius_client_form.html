@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {% if client %}Editar{% else %}Adicionar{% endif %} Client RADIUS - Wireless Manager
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">
+            {% if client %}Editar{% else %}Adicionar{% endif %} Client RADIUS
+        </h1>
+        <a href="{{ url_for('radius.radius_clients') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Voltar
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        Informações do Client
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="form-group">
+                            <label for="shortname">Nome do Client *</label>
+                            <input type="text" class="form-control" id="shortname" name="shortname" 
+                                   value="{{ client.shortname if client }}" 
+                                   placeholder="Ex: unifi-controller, omada-gateway" required>
+                            <small class="form-text text-muted">
+                                Nome único para identificar o client (sem espaços)
+                            </small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="nasname">IP/CIDR *</label>
+                            <input type="text" class="form-control" id="nasname" name="nasname" 
+                                   value="{{ client.nasname if client }}" 
+                                   placeholder="Ex: 192.168.1.1 ou 192.168.1.0/24" required>
+                            <small class="form-text text-muted">
+                                IP único ou range CIDR do client
+                            </small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="secret">Secret RADIUS *</label>
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="secret" name="secret" 
+                                       value="{{ client.secret if client else auto_secret }}" 
+                                       placeholder="Secret para autenticação" required>
+                                <div class="input-group-append">
+                                    <button type="button" class="btn btn-outline-secondary toggle-password" 
+                                            data-target="secret">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    {% if not client %}
+                                    <button type="button" class="btn btn-outline-primary generate-secret">
+                                        <i class="fas fa-sync-alt"></i> Gerar
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <small class="form-text text-muted">
+                                Secret usada para autenticação entre client e servidor RADIUS
+                            </small>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="description">Descrição</label>
+                            <textarea class="form-control" id="description" name="description" 
+                                      rows="3" placeholder="Descrição opcional do client">
+                                {{- client.description if client -}}
+                            </textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="alert alert-info">
+                                <h6><i class="fas fa-info-circle"></i> Informações Importantes</h6>
+                                <ul class="mb-0">
+                                    <li>Após salvar, o serviço FreeRADIUS será reiniciado automaticamente</li>
+                                    <li>Use secrets fortes e únicas para cada client</li>
+                                    <li>O IP/CIDR deve corresponder ao IP real do client</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> 
+                            {% if client %}Atualizar{% else %}Adicionar{% endif %} Client
+                        </button>
+                        <a href="{{ url_for('radius.radius_clients') }}" class="btn btn-secondary">
+                            Cancelar
+                        </a>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Exemplos</h6>
+                </div>
+                <div class="card-body">
+                    <h6>UniFi Controller:</h6>
+                    <ul>
+                        <li><strong>Nome:</strong> unifi-araraquara</li>
+                        <li><strong>IP:</strong> 37.60.234.97</li>
+                        <li><strong>Secret:</strong> unifi_secret_xxxx</li>
+                    </ul>
+                    
+                    <h6>Omada Controller:</h6>
+                    <ul>
+                        <li><strong>Nome:</strong> omada-araraquara</li>
+                        <li><strong>IP:</strong> 130.185.238.79</li>
+                        <li><strong>Secret:</strong> omada_secret_xxxx</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    // Toggle password visibility
+    $('.toggle-password').click(function() {
+        const target = $(this).data('target');
+        const input = $('#' + target);
+        const icon = $(this).find('i');
+        
+        if (input.attr('type') === 'password') {
+            input.attr('type', 'text');
+            icon.removeClass('fa-eye').addClass('fa-eye-slash');
+        } else {
+            input.attr('type', 'password');
+            icon.removeClass('fa-eye-slash').addClass('fa-eye');
+        }
+    });
+
+    // Generate random secret
+    $('.generate-secret').click(function() {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+        let secret = 'radius_';
+        for (let i = 0; i < 16; i++) {
+            secret += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        $('#secret').val(secret);
+    });
+});
+</script>
+{% endblock %}

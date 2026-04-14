@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Gestão de Escolas</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .table-actions { white-space: nowrap; }
+        .school-stats { font-size: 0.85rem; }
+        .grupo-badge { font-size: 0.7rem; }
+    </style>
+</head>
+<body>
+    {% extends "base.html" %}
+
+    {% block content %}
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <!-- Cabeçalho -->
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h2 class="mb-1">
+                            <i class="bi bi-building me-2"></i>
+                            Gestão de Escolas
+                        </h2>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb mb-0">
+                                <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+                                <li class="breadcrumb-item active">Escolas</li>
+                            </ol>
+                        </nav>
+                    </div>
+                    <a href="{{ url_for('admin.create_school') }}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle me-1"></i>Nova Escola
+                    </a>
+                </div>
+
+                <!-- Cartões de Estatísticas -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <h4 class="mb-0">{{ schools|length }}</h4>
+                                        <small>Total de Escolas</small>
+                                    </div>
+                                    <div class="align-self-center">
+                                        <i class="bi bi-building fs-3"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <h4 class="mb-0">{{ total_usuarios }}</h4>
+                                        <small>Usuários WiFi</small>
+                                    </div>
+                                    <div class="align-self-center">
+                                        <i class="bi bi-people fs-3"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-info text-white">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <h4 class="mb-0">4</h4>
+                                        <small>Grupos por Escola</small>
+                                    </div>
+                                    <div class="align-self-center">
+                                        <i class="bi bi-collection fs-3"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-warning text-white">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <h4 class="mb-0">{{ escolas_com_usuarios }}</h4>
+                                        <small>Escolas com Usuários</small>
+                                    </div>
+                                    <div class="align-self-center">
+                                        <i class="bi bi-check-circle fs-3"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabela de Escolas -->
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-list-ul me-2"></i>
+                            Lista de Escolas
+                        </h5>
+                        <div class="d-flex align-items-center">
+                            <span class="badge bg-primary me-2">{{ schools|length }} escolas</span>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="location.reload()">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        {% if schools %}
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover">
+                                    <thead class="table-dark">
+                                        <tr>
+                                            <th>Escola</th>
+                                            <th>Código</th>
+                                            <th>Usuários</th>
+                                            <th>Grupos</th>
+                                            <th>Criada em</th>
+                                            <th>Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for school in schools %}
+                                        <tr>
+                                            <td>
+                                                <strong>{{ school.name }}</strong>
+                                            </td>
+                                            <td>
+                                                <code>{{ school.code }}</code>
+                                            </td>
+                                            <td>
+                                                <span class="badge {% if school.wifi_users %}bg-success{% else %}bg-secondary{% endif %}">
+                                                    {{ school.wifi_users|length }} usuário{{ 's' if school.wifi_users|length != 1 }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="d-flex flex-wrap gap-1">
+                                                    {% for grupo in ['Professores', 'Alunos', 'Funcionários', 'Outros'] %}
+                                                        <span class="badge bg-primary grupo-badge">{{ grupo }}</span>
+                                                    {% endfor %}
+                                                </div>
+                                            </td>
+                                            <td class="school-stats">
+                                                {{ school.created_at.strftime('%d/%m/%Y') if school.created_at }}
+                                            </td>
+                                            <td class="table-actions">
+                                                <div class="btn-group btn-group-sm">
+                                                    <a href="{{ url_for('admin.school_dashboard', school_id=school.id) }}" 
+                                                       class="btn btn-outline-info" title="Ver dashboard">
+                                                        <i class="bi bi-speedometer2"></i>
+                                                    </a>
+                                                    <a href="{{ url_for('admin.edit_school', school_id=school.id) }}" 
+                                                       class="btn btn-outline-primary" title="Editar escola">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
+                                                    {% if not school.wifi_users %}
+                                                    <button class="btn btn-outline-danger" 
+                                                            onclick="excluirEscola({{ school.id }}, '{{ school.name }}')"
+                                                            title="Excluir escola">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                    {% else %}
+                                                    <button class="btn btn-outline-secondary" 
+                                                            title="Não é possível excluir - há usuários associados"
+                                                            disabled>
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="text-center py-5">
+                                <i class="bi bi-building fs-1 text-muted mb-3"></i>
+                                <h4 class="text-muted">Nenhuma escola cadastrada</h4>
+                                <p class="text-muted">Comece criando a primeira escola do sistema.</p>
+                                <a href="{{ url_for('admin.create_school') }}" class="btn btn-primary">
+                                    <i class="bi bi-plus-circle me-1"></i>Criar Primeira Escola
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+
+    {% block extra_js %}
+    <script>
+        function excluirEscola(schoolId, schoolName) {
+            if (confirm(`Tem certeza que deseja excluir a escola "${schoolName}"?`)) {
+                fetch(`/admin/schools/delete/${schoolId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('✅ ' + data.message);
+                        location.reload();
+                    } else {
+                        alert('❌ ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    alert('❌ Erro ao excluir escola: ' + error.message);
+                });
+            }
+        }
+
+        // Atualizar estatísticas
+        document.addEventListener('DOMContentLoaded', function() {
+            // Calcular totais
+            const totalUsuarios = {{ total_usuarios }};
+            const escolasComUsuarios = {{ escolas_com_usuarios }};
+            
+            console.log('Estatísticas carregadas:', {
+                totalUsuarios,
+                escolasComUsuarios
+            });
+        });
+    </script>
+    {% endblock %}
+</body>
+</html>

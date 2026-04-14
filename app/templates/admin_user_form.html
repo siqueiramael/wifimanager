@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Editar' if user else 'Criar' }} Usuário - Wireless Manager{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-{{ 'pencil' if user else 'person-plus' }} me-2"></i>
+                        {{ 'Editar' if user else 'Criar' }} Usuário Admin
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="username" class="form-label">Usuário *</label>
+                            <input type="text" class="form-control" id="username" name="username" 
+                                   value="{{ user.username if user }}" required 
+                                   {{ 'readonly' if user }}>
+                            <div class="form-text">Nome de usuário para login</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="full_name" class="form-label">Nome Completo *</label>
+                            <input type="text" class="form-control" id="full_name" name="full_name" 
+                                   value="{{ user.full_name if user }}" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" name="email" 
+                                   value="{{ user.email if user }}">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="role_id" class="form-label">Tipo de Acesso *</label>
+                            <select class="form-select" id="role_id" name="role_id" required>
+                                <option value="">Selecione o tipo de acesso</option>
+                                {% for role in roles %}
+                                <option value="{{ role.id }}" 
+                                        {{ 'selected' if user and user.role_id == role.id }}>
+                                    {{ role.name|title }} (Nível {{ role.level }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        {% if not user %}
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Senha Inicial *</label>
+                            <input type="password" class="form-control" id="password" name="password" required>
+                            <div class="form-text">Mínimo 6 caracteres</div>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="is_active" name="is_active" 
+                                   {{ 'checked' if not user or user.is_active }}>
+                            <label class="form-check-label" for="is_active">Usuário ativo</label>
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg me-2"></i>
+                                {{ 'Atualizar' if user else 'Criar' }} Usuário
+                            </button>
+                            <a href="{{ url_for('admin.users') }}" class="btn btn-secondary">
+                                <i class="bi bi-x-lg me-2"></i>
+                                Cancelar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+
+{% block title %}WhatsApp - Notificações{% endblock %}
+
+{% block page_title %}📱 WhatsApp - Sistema de Notificações{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Status do Serviço -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>📊 Status do Serviço WhatsApp</h5>
+            </div>
+            <div class="card-body">
+                <div id="whatsappStatus">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Carregando...</span>
+                        </div>
+                        <p class="mt-2">Carregando status...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR Code -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>📱 Autenticação WhatsApp</h5>
+            </div>
+            <div class="card-body text-center">
+                <div id="qrCodeContainer">
+                    <div class="alert alert-info">
+                        <p>🔒 Conecte sua conta WhatsApp</p>
+                        <p>O QR Code aparecerá aqui quando necessário</p>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <button class="btn btn-primary btn-sm" onclick="getQRCode()">
+                        🔄 Obter QR Code
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="getStatus()">
+                        📊 Atualizar Status
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Controles do Serviço -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>⚙️ Controles do Serviço</h5>
+            </div>
+            <div class="card-body">
+                <div class="btn-group">
+                    <button class="btn btn-success btn-sm" onclick="restartService()">
+                        🔄 Reiniciar
+                    </button>
+                    <button class="btn btn-warning btn-sm" onclick="stopService()">
+                        🛑 Parar
+                    </button>
+                    <button class="btn btn-info btn-sm" onclick="startService()">
+                        🚀 Iniciar
+                    </button>
+                    <button class="btn btn-danger btn-sm" onclick="clearSession()">
+                        🗑️ Limpar Sessão
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Envio de Mensagem de Teste -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>🧪 Envio de Mensagem de Teste</h5>
+            </div>
+            <div class="card-body">
+                <form id="testMessageForm">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">📱 Número de Telefone</label>
+                                <input type="text" class="form-control" id="testPhone" 
+                                       placeholder="5511999999999" required>
+                                <div class="form-text">Com DDD e código do país (ex: 5511999999999)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label class="form-label">💬 Mensagem de Teste</label>
+                                <textarea class="form-control" id="testMessage" rows="2" 
+                                          placeholder="Digite sua mensagem de teste..." required>✅ Esta é uma mensagem de teste do Sistema Wireless Manager!</textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success">
+                        📤 Enviar Mensagem de Teste
+                    </button>
+                </form>
+                <div id="testResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript -->
+<script>
+function getStatus() {
+    fetch('/api/whatsapp/status')
+        .then(response => response.json())
+        .then(data => {
+            let statusHtml = '';
+            if (data.success) {
+                const status = data.status;
+                let statusBadge = '';
+                
+                if (status === 'connected') {
+                    statusBadge = '<span class="badge bg-success">✅ Conectado</span>';
+                } else if (status === 'qr_waiting') {
+                    statusBadge = '<span class="badge bg-warning">📱 Aguardando QR Code</span>';
+                } else if (status === 'disconnected') {
+                    statusBadge = '<span class="badge bg-secondary">🔌 Desconectado</span>';
+                } else {
+                    statusBadge = `<span class="badge bg-danger">❌ ${status}</span>`;
+                }
+                
+                statusHtml = `
+                    <div class="alert alert-${status === 'connected' ? 'success' : 'warning'}">
+                        <h6>Status: ${statusBadge}</h6>
+                        <p><strong>Conectado:</strong> ${data.isConnected ? 'Sim' : 'Não'}</p>
+                        <p><strong>QR Code:</strong> ${data.hasQrCode ? 'Disponível' : 'Não disponível'}</p>
+                        ${data.qrCodeTimestamp ? `<p><strong>Último QR:</strong> ${new Date(data.qrCodeTimestamp).toLocaleString()}</p>` : ''}
+                    </div>
+                `;
+            } else {
+                statusHtml = `<div class="alert alert-danger">❌ Erro: ${data.error}</div>`;
+            }
+            document.getElementById('whatsappStatus').innerHTML = statusHtml;
+        })
+        .catch(error => {
+            document.getElementById('whatsappStatus').innerHTML = `<div class="alert alert-danger">❌ Erro: ${error}</div>`;
+        });
+}
+
+function getQRCode() {
+    fetch('/api/whatsapp/qr-code')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.qr_code) {
+                // Gerar QR Code visual (usando biblioteca externa ou imagem)
+                document.getElementById('qrCodeContainer').innerHTML = `
+                    <div class="alert alert-warning">
+                        <p>📱 Escaneie este QR Code com o WhatsApp</p>
+                        <div style="background: white; padding: 20px; display: inline-block;">
+                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data.qr_code)}" 
+                                 alt="QR Code WhatsApp" class="img-fluid">
+                        </div>
+                        <p class="mt-2"><small>Ou use o QR Code exibido no terminal</small></p>
+                    </div>
+                `;
+            } else {
+                document.getElementById('qrCodeContainer').innerHTML = `
+                    <div class="alert alert-info">
+                        ${data.message || 'QR Code não disponível no momento'}
+                    </div>
+                `;
+            }
+        });
+}
+
+function restartService() {
+    if (confirm('Reiniciar serviço WhatsApp?')) {
+        fetch('/api/whatsapp/restart', { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+                setTimeout(getStatus, 2000);
+            });
+    }
+}
+
+function stopService() {
+    if (confirm('Parar serviço WhatsApp?')) {
+        fetch('/api/whatsapp/stop', { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+                setTimeout(getStatus, 2000);
+            });
+    }
+}
+
+function startService() {
+    fetch('/api/whatsapp/start', { method: 'POST' })
+        .then(response => response.json())
+        .then(data => {
+            alert(data.message);
+            setTimeout(getStatus, 2000);
+        });
+}
+
+function clearSession() {
+    if (confirm('Limpar sessão WhatsApp? Isso desconectará o serviço.')) {
+        fetch('/api/whatsapp/clear-session', { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+                setTimeout(getStatus, 2000);
+            });
+    }
+}
+
+// Envio de mensagem de teste
+document.getElementById('testMessageForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const phone = document.getElementById('testPhone').value;
+    const message = document.getElementById('testMessage').value;
+    const resultDiv = document.getElementById('testResult');
+    
+    if (!phone || !message) {
+        resultDiv.innerHTML = '<div class="alert alert-warning">Preencha todos os campos</div>';
+        return;
+    }
+    
+    resultDiv.innerHTML = `
+        <div class="alert alert-info">
+            <div class="spinner-border spinner-border-sm" role="status"></div>
+            Enviando mensagem de teste...
+        </div>
+    `;
+    
+    fetch('/api/whatsapp/send-message', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            phone: phone,
+            message: message
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            resultDiv.innerHTML = `
+                <div class="alert alert-success">
+                    ✅ <strong>Mensagem enviada com sucesso!</strong><br>
+                    <small>ID: ${data.messageId}</small>
+                </div>
+            `;
+        } else {
+            resultDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    ❌ <strong>Erro ao enviar mensagem:</strong><br>
+                    ${data.error}
+                </div>
+            `;
+        }
+    })
+    .catch(error => {
+        resultDiv.innerHTML = `
+            <div class="alert alert-danger">
+                ❌ <strong>Erro de conexão:</strong><br>
+                ${error}
+            </div>
+        `;
+    });
+});
+
+// Carregar status ao abrir a página
+document.addEventListener('DOMContentLoaded', getStatus);
+</script>
+{% endblock %}

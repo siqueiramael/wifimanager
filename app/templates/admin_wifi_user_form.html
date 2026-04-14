@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{% if user %}Editar Usuário WiFi{% else %}Novo Usuário WiFi{% endif %}</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .form-section {
+            border-left: 4px solid #0d6efd;
+            padding-left: 1rem;
+            margin-bottom: 2rem;
+        }
+        .form-section h6 {
+            color: #0d6efd;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    {% extends "base.html" %}
+
+    {% block content %}
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <!-- Cabeçalho -->
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h2 class="mb-1">
+                            <i class="bi bi-{% if user %}person-check{% else %}person-plus{% endif %} me-2"></i>
+                            {% if user %}Editar Usuário WiFi{% else %}Novo Usuário WiFi{% endif %}
+                        </h2>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb mb-0">
+                                <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+                                <li class="breadcrumb-item"><a href="{{ url_for('wifi.users') }}">Usuários WiFi</a></li>
+                                <li class="breadcrumb-item active">{% if user %}Editar{% else %}Novo{% endif %}</li>
+                            </ol>
+                        </nav>
+                    </div>
+                    <a href="{{ url_for('wifi.users') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-1"></i>Voltar
+                    </a>
+                </div>
+
+                <!-- Formulário -->
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-person-badge me-2"></i>
+                            Dados do Usuário WiFi
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        {% with messages = get_flashed_messages(with_categories=true) %}
+                            {% if messages %}
+                                {% for category, message in messages %}
+                                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show">
+                                        <i class="bi bi-{{ 'exclamation-triangle' if category == 'error' else 'check-circle' }} me-2"></i>
+                                        {{ message }}
+                                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                    </div>
+                                {% endfor %}
+                            {% endif %}
+                        {% endwith %}
+
+                        <form method="POST">
+                            <!-- Seção: Dados Pessoais -->
+                            <div class="form-section">
+                                <h6><i class="bi bi-person-vcard me-2"></i>Dados Pessoais</h6>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="nome_completo" class="form-label">Nome Completo *</label>
+                                            <input type="text" class="form-control" id="nome_completo" name="nome_completo" 
+                                                   value="{{ user.nome_completo if user }}" required
+                                                   placeholder="Ex: João da Silva">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="email" class="form-label">Email *</label>
+                                            <input type="email" class="form-control" id="email" name="email" 
+                                                   value="{{ user.email if user }}" required
+                                                   placeholder="Ex: joao.silva@educa.com">
+                                            <div class="form-text">Será usado para gerar o username automaticamente</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="mb-3">
+                                            <label for="cpf" class="form-label">CPF</label>
+                                            <input type="text" class="form-control" id="cpf" name="cpf" 
+                                                   value="{{ user.cpf if user }}"
+                                                   placeholder="Ex: 123.456.789-00">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="mb-3">
+                                            <label for="rg" class="form-label">RG</label>
+                                            <input type="text" class="form-control" id="rg" name="rg" 
+                                                   value="{{ user.rg if user }}"
+                                                   placeholder="Ex: 12.345.678-9">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="mb-3">
+                                            <label for="matricula" class="form-label">Matrícula</label>
+                                            <input type="text" class="form-control" id="matricula" name="matricula" 
+                                                   value="{{ user.matricula if user }}"
+                                                   placeholder="Ex: 2024001">
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="telefone" class="form-label">Telefone</label>
+                                            <input type="text" class="form-control" id="telefone" name="telefone" 
+                                                   value="{{ user.telefone if user }}"
+                                                   placeholder="Ex: (11) 99999-9999">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Seção: Acesso WiFi -->
+                            <div class="form-section">
+                                <h6><i class="bi bi-wifi me-2"></i>Acesso WiFi</h6>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="escola_id" class="form-label">Escola *</label>
+                                            <select class="form-select" id="escola_id" name="escola_id" required>
+                                                <option value="">Selecione uma escola</option>
+                                                {% for escola in escolas %}
+                                                    <option value="{{ escola.id }}" 
+                                                            {% if user and user.school_id == escola.id %}selected{% endif %}>
+                                                        {{ escola.name }} ({{ escola.code }})
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="grupo" class="form-label">Grupo *</label>
+                                            <select class="form-select" id="grupo" name="grupo" required>
+                                                <option value="">Selecione um grupo</option>
+                                                {% for grupo in grupos %}
+                                                    <option value="{{ grupo }}" 
+                                                            {% if user and user.grupo == grupo %}selected{% endif %}>
+                                                        {{ grupo }}
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                {% if user %}
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label class="form-label">Username</label>
+                                            <input type="text" class="form-control" value="{{ user.username }}" readonly>
+                                            <div class="form-text">Username não pode ser alterado</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label class="form-label">Senha</label>
+                                            <input type="text" class="form-control" value="••••••••" readonly>
+                                            <div class="form-text">
+                                                <a href="#" class="text-decoration-none" onclick="alert('Funcionalidade de alteração de senha será implementada no próximo sprint!')">Alterar senha</a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% else %}
+                                <div class="alert alert-info">
+                                    <i class="bi bi-info-circle me-2"></i>
+                                    <strong>Senha padrão:</strong> "trocar123"<br>
+                                    <small>O usuário deverá trocar a senha no primeiro acesso.</small>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <!-- Seção: Status -->
+                            <div class="form-section">
+                                <h6><i class="bi bi-toggle-on me-2"></i>Status</h6>
+                                <div class="row">
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" id="ativo" name="ativo" 
+                                                   {% if not user or user.ativo %}checked{% endif %}>
+                                            <label class="form-check-label" for="ativo">
+                                                Usuário ativo para acesso WiFi
+                                            </label>
+                                        </div>
+                                        <div class="form-text">
+                                            Desmarque para desativar temporariamente o acesso deste usuário.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Ações -->
+                            <div class="row mt-4">
+                                <div class="col-12">
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="bi bi-{% if user %}check-lg{% else %}plus-lg{% endif %} me-1"></i>
+                                            {% if user %}Atualizar Usuário{% else %}Criar Usuário{% endif %}
+                                        </button>
+                                        <a href="{{ url_for('wifi.users') }}" class="btn btn-outline-secondary">
+                                            <i class="bi bi-x-lg me-1"></i>Cancelar
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Informações do Usuário (apenas edição) -->
+                {% if user %}
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">
+                                    <i class="bi bi-clock-history me-2"></i>Histórico
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <small class="text-muted">Criado em:</small>
+                                <p class="mb-2">{{ user.data_criacao.strftime('%d/%m/%Y %H:%M') if user.data_criacao }}</p>
+                                
+                                <small class="text-muted">Último acesso:</small>
+                                <p class="mb-0">
+                                    {% if user.ultimo_acesso %}
+                                        {{ user.ultimo_acesso.strftime('%d/%m/%Y %H:%M') }}
+                                    {% else %}
+                                        <span class="text-muted">Nunca acessou</span>
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">
+                                    <i class="bi bi-graph-up me-2"></i>Estatísticas
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row text-center">
+                                    <div class="col-6">
+                                        <div class="border-end">
+                                            <h6 class="text-primary mb-1">{{ "%.2f"|format(user.download_bytes / (1024*1024)) }} MB</h6>
+                                            <small class="text-muted">Download</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <h6 class="text-success mb-1">{{ "%.2f"|format(user.upload_bytes / (1024*1024)) }} MB</h6>
+                                        <small class="text-muted">Upload</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+
+    {% block extra_js %}
+    <script>
+        // Formatação automática de CPF
+        document.getElementById('cpf')?.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            if (value.length <= 11) {
+                value = value.replace(/(\d{3})(\d)/, '$1.$2')
+                            .replace(/(\d{3})(\d)/, '$1.$2')
+                            .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+            }
+            e.target.value = value;
+        });
+
+        // Formatação automática de telefone
+        document.getElementById('telefone')?.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            if (value.length === 11) {
+                value = value.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+            } else if (value.length === 10) {
+                value = value.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+            }
+            e.target.value = value;
+        });
+
+        // Preview do username baseado no email
+        document.getElementById('email')?.addEventListener('blur', function(e) {
+            const email = e.target.value;
+            if (email && email.includes('@')) {
+                const username = email.split('@')[0].toLowerCase();
+                // Mostrar preview visual (não atualizar campo readonly se estiver editando)
+                if (!{{ 'true' if user else 'false' }}) {
+                    console.log('Username gerado:', username);
+                }
+            }
+        });
+    </script>
+    {% endblock %}
+</body>
+</html>

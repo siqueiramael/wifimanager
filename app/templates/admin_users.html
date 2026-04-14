@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Usuários Admin - Wireless Manager{% endblock %}
+
+{% block page_title %}👥 Usuários Administrativos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Cabeçalho com Ações -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title mb-0">Gestão de Usuários Administrativos</h5>
+                        <p class="text-muted mb-0">Gerencie os usuários com acesso ao sistema</p>
+                    </div>
+                    <div>
+                        <a href="{{ url_for('admin.create_user') }}" class="btn btn-primary">
+                            <i class="bi bi-person-plus me-2"></i>Novo Usuário
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabela de Usuários -->
+        <div class="card">
+            <div class="card-header bg-transparent">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-people me-2"></i>Lista de Usuários
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Usuário</th>
+                                <th>Nome Completo</th>
+                                <th>Email</th>
+                                <th>Tipo de Acesso</th>
+                                <th>Criado em</th>
+                                <th>Status</th>
+                                <th class="text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="user-avatar me-3">
+                                            {{ user.username[0]|upper }}
+                                        </div>
+                                        <div>
+                                            <strong>{{ user.username }}</strong>
+                                            {% if user.username == session.username %}
+                                            <span class="badge bg-warning ms-2">Você</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ user.full_name }}</td>
+                                <td>
+                                    {% if user.email %}
+                                        {{ user.email }}
+                                    {% else %}
+                                        <span class="text-muted">N/A</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.role == 'superadmin' %}
+                                        <span class="badge bg-danger">
+                                            <i class="bi bi-star-fill me-1"></i>Super Admin
+                                        </span>
+                                    {% elif user.role == 'admin' %}
+                                        <span class="badge bg-primary">
+                                            <i class="bi bi-person-gear me-1"></i>Admin
+                                        </span>
+                                    {% elif user.role == 'tecnico' %}
+                                        <span class="badge bg-warning text-dark">
+                                            <i class="bi bi-tools me-1"></i>Técnico
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">
+                                            <i class="bi bi-person me-1"></i>Operador
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <small class="text-muted">
+                                        {{ user.created_at.strftime('%d/%m/%Y') if user.created_at else 'N/A' }}
+                                    </small>
+                                </td>
+                                <td>
+                                    {% if user.is_active %}
+                                        <span class="badge bg-success">
+                                            <i class="bi bi-check-circle me-1"></i>Ativo
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-danger">
+                                            <i class="bi bi-x-circle me-1"></i>Inativo
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="{{ url_for('admin.edit_user', user_id=user.id) }}" 
+                                           class="btn btn-outline-primary" 
+                                           title="Editar usuário">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <a href="{{ url_for('admin.change_password', user_id=user.id) }}" 
+                                           class="btn btn-outline-warning" 
+                                           title="Alterar senha">
+                                            <i class="bi bi-key"></i>
+                                        </a>
+                                        {% if user.username != session.username %}
+                                        <button class="btn btn-outline-danger" 
+                                                onclick="confirmDelete({{ user.id }}, '{{ user.username }}')"
+                                                title="Excluir usuário">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center py-4">
+                                    <div class="text-muted">
+                                        <i class="bi bi-people display-4 d-block mb-2"></i>
+                                        Nenhum usuário administrativo encontrado
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function confirmDelete(userId, username) {
+    if (confirm(`Tem certeza que deseja excluir o usuário "${username}"? Esta ação não pode ser desfeita.`)) {
+        fetch(`/admin/users/${userId}/delete`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('✅ ' + data.message, 'success');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast('❌ ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            showToast('❌ Erro ao excluir usuário', 'error');
+        });
+    }
+}
+
+function showToast(message, type = 'info') {
+    // Criar toast notification
+    const toastHtml = `
+        <div class="toast align-items-center text-white bg-${type === 'success' ? 'success' : 'danger'} border-0 position-fixed bottom-0 end-0 m-3" role="alert">
+            <div class="d-flex">
+                <div class="toast-body">
+                    ${message}
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>
+    `;
+    
+    document.body.insertAdjacentHTML('beforeend', toastHtml);
+    const toast = new bootstrap.Toast(document.querySelector('.toast:last-child'));
+    toast.show();
+}
+</script>
+{% endblock %}
